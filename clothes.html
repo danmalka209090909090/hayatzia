@@ -47,7 +47,7 @@
   <details><summary>עוד אפשרויות</summary><div id="more"></div></details>
   <button type="button" class="main" id="save">שמור את הלוק</button>
   <p class="sub" id="message" role="status"></p>
-  <button type="button" class="main" id="bar" hidden>לבר, למפגש של הארגון</button>
+  <button type="button" class="main" id="bar" hidden>למשרד הארגון</button>
   <p><a href="game.html" style="color:#a9a1ad">חזרה לפרטים שלי</a></p>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -57,6 +57,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/FBXLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/TGALoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/RGBELoader.js"></script>
+<script src="orgs.js"></script>
 <script src="character.js"></script>
 <script>
 "use strict";
@@ -162,7 +163,7 @@ group("מבנה גוף", "build", Object.keys(BUILD), textButton, "more");
   remove.onclick = () => { look.logo = ""; logo = null; file.value = ""; refreshPictures(); dress(); };
   $("more").append(h, file, remove);
 }
-$("bar").onclick = () => { location.href = "bar.html"; };
+$("bar").onclick = () => { location.href = "manage.html"; };
 $("bar").hidden = !hero?.clothes;
 $("save").onclick = () => {
   if (!hero) { $("message").textContent = "קודם ממלאים פרטים בשלב 1."; return; }
