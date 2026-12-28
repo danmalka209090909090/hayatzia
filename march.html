@@ -56,12 +56,14 @@
 <script src="street.js"></script>
 <script src="crowd.js"></script>
 <script src="flares.js"></script>
+<script src="songs.js"></script>
+<script src="cloth.js"></script>
 <script>
 "use strict";
 /* ---------- מצב ---------- */
 const stats = { respect: 10, loyalty: 30, heat: 5, ...hero?.stats, mood: 35 }, role = ["תוף", "דגל", "מגפון"].includes(hero?.role) ? hero.role : "דגל";
 const past = hero?.marches || { count: 0, recent: [], songs: [] };                // מה כבר היה, כדי שלא יחזור
-const BEAT = 0.56, PACE = 1.28;                          // הקצב, ומהירות ההליכה שמתאימה לו
+const PACE = 1.28;                          // הקצב, ומהירות ההליכה שמתאימה לו
 let mode = "cover", goalTarget = null, front = START - 6, going = false, pace_ = 0, wish = 1, near = null, pending = null, focus = null, shot = null, finished = false;
 /* המשחק של היום: רוב השבועות רגילים, ולפני משחק גדול כל הצעדה נדלקת */
 const MATCHES = { regular: "", derby: "הלילה דרבי", title: "הלילה משחק על האליפות" }, askedMatch = new URLSearchParams(location.search).get("match"), match = askedMatch in MATCHES ? askedMatch : past.big === false || (past.big === undefined && Math.random() < 0.4) ? choose_(["derby", "title"]) : "regular", BIG = match !== "regular";
@@ -176,16 +178,6 @@ function pickEvents() {
 }
 const asked = new URLSearchParams(location.search).get("events"), PLAN = asked ? asked.split(",").filter(id => EVENTS[id]) : pickEvents();
 
-/* שירים מקוריים של המשחק */
-const PLACE = CITY[team], SONGS = [
-  { name: "מהרחוב עד השער", lines: ["מהרחוב ועד השער", `כל ${PLACE} יורדת`, "מי שבא איתנו הלילה", "לא חוזר בשקט!"], tune: [0, 0, 3, 5, 5, 3, 0, 0] },
-  { name: "אף אחד לא לבד", lines: ["יד על הלב, יד באוויר", `${PLACE}, זה השיר`, "תוף אחד וקול אחד", "אף אחד לא לבד!"], tune: [0, 3, 5, 7, 5, 3, 2, 0] },
-  { name: "אבא לקח אותי", lines: ["אבא לקח אותי ביד", "ליציע, בגיל שש", "מאז עברו הרבה שנים", "ואני עוד פה, רועש!"], tune: [7, 7, 5, 3, 5, 5, 3, 0] },
-  { name: "מי הולך?", lines: ["מי הולך?  אנחנו!", "לאן הולכים?  הביתה!", "מי שר?  כולם!", "עד מתי?  תמיד!"], tune: [0, 5, 7, 7, 0, 5, 7, 7] },
-  { name: "גשם או שמש", lines: ["גשם או שמש, בית או חוץ", "יש לנו שיר בכל מקום", "גם אם הטבלה הפוכה", "אנחנו באים מחר והיום!"], tune: [5, 5, 3, 0, 3, 5, 3, 0] },
-  { name: "לה לה לה", lines: [`לה לה לה, ${PLACE}!`, "לה לה לה, קדימה!", "לה לה לה, עוד פעם!", `לה לה לה, ${ORG}!`], tune: [0, 2, 3, 0, 5, 3, 2, 0] },
-  { name: "הסבתא מהקומה השלישית", lines: ["סבתא מהקומה השלישית", "צועקת: תרדו לישון!", "אמרנו לה: בואי למטה", "יש לך מקום ראשון!"], tune: [3, 3, 5, 3, 0, 0, 2, 0] }
-];
 const SET = [...mix(SONGS.filter(s => !past.songs.includes(s.name))), ...mix(SONGS.filter(s => past.songs.includes(s.name)))].slice(0, 4); let song = SET[0], songNo = 0, songStart = 0;
 
 /* ---------- טעינה ---------- */
@@ -219,18 +211,6 @@ function gather() {                                      // כל אחד מקבל
 }
 
 /* ---------- דגלים, צעיפים, השלט והכלים ---------- */
-const wind = { value: 0 };
-function waving(material, force) { material.onBeforeCompile = s => { s.uniforms.uWind = wind; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uWind;").replace("#include <begin_vertex>", `vec3 transformed = position; float w_ = uv.x * ${force}; float o_ = 0.;
-#ifdef USE_INSTANCING
-o_ = instanceMatrix[3].x * 3. + instanceMatrix[3].z;
-#endif
-transformed.z += (sin(uv.x * 7. - uWind * 5. + o_) * .16 + sin(uv.x * 13. - uWind * 8. + uv.y * 4. + o_) * .05) * w_; transformed.y -= uv.x * uv.x * .14 * w_ + sin(uWind * 3. + uv.x * 4. + o_) * .03 * w_;`); }; material.customProgramCacheKey = () => "wind" + force; return material; }
-/* בד מודפס משני הצדדים: הכיתוב והסמל קריאים גם מלפנים וגם מאחור */
-function printed(m) {
-  const before = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => { before.call(m, s, r); s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", THREE.ShaderChunk.map_fragment.replace(/\bvUv\b/g, "(gl_FrontFacing ? vUv : vec2(1. - vUv.x, vUv.y))")); };
-  m.customProgramCacheKey = () => "printed" + before.toString(); return m;
-}
 const FLAGS = [], art_ = [0, 1].map(k => drawing(1024, 700, () => {})), bannerArt = drawing(2048, 384, () => {});
 const poleMesh = new THREE.InstancedMesh(tube(0.014, 0.018, 2.5, 8), std({ color: 0xa9a59b, roughness: 0.5, metalness: 0.3 }), 10), clothMesh = art_.map(map => new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.02, 18, 8).translate(0.75, 0, 0), printed(waving(std({ map, roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.6 }), "1.")), 6));
 const scarfArt = drawing(64, 256, g => { for (let y = 0; y < 256; y++) { g.fillStyle = Math.floor(y / 32) % 2 ? soft(second, 0.85) : soft(main, 0.85); g.fillRect(0, y, 64, 1); if (y % 4 < 1) { g.fillStyle = "rgba(0,0,0,.2)"; g.fillRect(0, y, 64, 1); } } });
@@ -239,14 +219,12 @@ const feet = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.85, 0.85).rotateX
 const banner = put(new THREE.PlaneGeometry(6.4, 1.02, 60, 8), printed(std({ map: bannerArt, roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.6 })), 0, 0.8, 0); const flat = banner.geometry.attributes.position.array.slice(); let droop = 0, sag = 0;
 for (const m of [poleMesh, ...clothMesh, scarfMesh, feet, banner]) { m.frustumCulled = false; m.userData.crowd = true; m.castShadow = false; if (m !== banner) scene.add(m); }
 function paintCloth() {
-  const art = badge();
-  art_.forEach((t, k) => { const g = t.image.getContext("2d"), a = soft(k ? second : main, 0.85), b = soft(k ? main : second, 0.85); g.fillStyle = a; g.fillRect(0, 0, 1024, 700); g.fillStyle = b; if (k) { g.fillRect(0, 0, 1024, 90); g.fillRect(0, 610, 1024, 90); } else { g.beginPath(); g.moveTo(0, 700); g.lineTo(0, 560); g.lineTo(1024, 0); g.lineTo(1024, 140); g.fill(); } if (art) g.drawImage(art, 262, 100, 500, 500); dirt(g, 1024, 700, 700); t.needsUpdate = true; });
+  const art = badge(); art_.forEach(paintFlag);
   const g = bannerArt.image.getContext("2d"); g.fillStyle = "#16161a"; g.fillRect(0, 0, 2048, 384); g.fillStyle = soft(main, 0.85); g.fillRect(0, 0, 2048, 34); g.fillRect(0, 350, 2048, 34); if (art) for (const x of [60, 1688]) g.drawImage(art, x, 42, 300, 300);
   g.fillStyle = "#efe9dd"; g.direction = "rtl"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 170px 'Segoe UI Black', Arial"; g.fillText(choose_([`${PLACE} צועדת`, "קול אחד", "תמיד איתכם", "מהרחוב ליציע"]), 1024, 200, 1240); dirt(g, 2048, 384, 1500); bannerArt.needsUpdate = true;
 }
 function snare(actor) { const g = new THREE.Group(); g.position.set(0, 1.0, 0.36); g.rotation.x = -0.22; put(tube(0.23, 0.23, 0.3, 30), std({ color: new THREE.Color(soft(main, 0.7)).convertSRGBToLinear(), roughness: 0.4 }), 0, 0, 0, g); put(tube(0.222, 0.222, 0.012, 30), std({ color: 0xd3c8b2, roughness: 0.8 }), 0, 0.152, 0, g); for (const y of [-0.14, 0.14]) { const h = put(new THREE.TorusGeometry(0.234, 0.012, 8, 32), CHROME, 0, y, 0, g); h.rotation.x = Math.PI / 2; } actor.root.add(g); actor.arm = "drum"; actor.always = "drum"; for (const s of ["R", "L"]) { const hand = actor.person.model.getObjectByName(`Bip01_${s}_Hand`), stick = put(tube(0.007, 0.01, 0.36, 8), WOODEN, 0, 0, 0); (actor.sticks ||= []).push([hand, stick]); } return g; }
-const WOODEN = std({ color: 0xb08a58, roughness: 0.7 }), hornProp = new THREE.Group();
-{ const w = std({ color: 0xc9c6be, roughness: 0.45, side: THREE.DoubleSide }), b = put(new THREE.LatheGeometry([[0.028, 0], [0.034, 0.05], [0.045, 0.11], [0.066, 0.17], [0.1, 0.215], [0.108, 0.222]].map(p => new THREE.Vector2(...p)), 28), w, 0, 0.09, 0.02, hornProp); b.rotation.x = Math.PI / 2; put(tube(0.044, 0.05, 0.1), BLACK, 0, 0.09, -0.03, hornProp).rotation.x = Math.PI / 2; put(box(0.028, 0.11, 0.04), BLACK, 0, 0.02, -0.02, hornProp); }
+const WOODEN = std({ color: 0xb08a58, roughness: 0.7 });
 const handBone = (a, out) => a.person.model.getObjectByName("Bip01_R_Hand").getWorldPosition(out);
 const pA = new THREE.Vector3(), pB = new THREE.Vector3(), eul = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), q_ = new THREE.Quaternion(), m_ = new THREE.Matrix4();
 function carry(dt) {
@@ -264,11 +242,6 @@ let odd_ = 0;
 /* ---------- הקצב והשירה ---------- */
 let zero = 0, lastBeat = -1, lastRing = -1, struck = -1, showing = "";
 const beatNow = () => (clockNow() - zero) / BEAT;
-function voices(notes, volume) {                         // מקהלה של גברים, כל אחד קצת אחרת
-  if (!audio || muted) return; notes.forEach(([n, at, len]) => { for (let v = 0; v < 6; v++) { const t = audio.currentTime + at + Math.random() * 0.05, o = audio.createOscillator(), a = audio.createBiquadFilter(), g = audio.createGain(); o.type = "sawtooth"; const f = 130.8 * 2 ** (n / 12) * (v % 3 === 2 ? 0.5 : 1) * (0.984 + Math.random() * 0.032); o.frequency.setValueAtTime(f * 0.96, t); o.frequency.linearRampToValueAtTime(f, t + 0.08); a.type = "bandpass"; a.Q.value = 1.5; a.frequency.value = v % 2 ? 620 : 1050; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(volume * 0.05, t + 0.06); g.gain.setValueAtTime(volume * 0.05, t + len * 0.7); g.gain.linearRampToValueAtTime(0, t + len); o.connect(a).connect(g).connect(master); o.start(t); o.stop(t + len + 0.03); } });
-}
-function noiseBurst(freq, q, volume, length, type = "bandpass", rise = 0.2) { if (!audio) return; const t = audio.currentTime, s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = noise; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(volume, t + rise); g.gain.setValueAtTime(volume, t + Math.max(rise, length * 0.6)); g.gain.linearRampToValueAtTime(0, t + length); s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 3); s.stop(t + length + 0.05); }
-const roar = k => { noiseBurst(620, 0.8, 0.2 * k, 2.6); noiseBurst(1250, 1.1, 0.1 * k, 2.2); }, hiss = s => noiseBurst(4200, 0.5, 0.05, s, "highpass", 0.6), drip = s => noiseBurst(2600, 0.4, 0.035, s, "bandpass", 2);
 function streetSounds() { for (const [f, v] of [[210, 0.03], [640, 0.014]]) { const s = audio.createBufferSource(), b = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = noise; s.loop = true; b.type = "bandpass"; b.frequency.value = f; g.gain.value = v; s.connect(b).connect(g).connect(master); s.start(); } }
 const singing = () => mode !== "cover" && !finished;
 function music(dt) {

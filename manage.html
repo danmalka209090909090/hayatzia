@@ -29,12 +29,6 @@ td.pos { width:34px; } .z-c { box-shadow:inset -4px 0 #e3b341; } .z-e { box-shad
 ul.news { list-style:none; margin:0; padding:0; } ul.news li { padding:9px 0; border-bottom:1px solid var(--line); line-height:1.45; } ul.news li:last-child { border:0; }
 .list td { padding:9px 6px; } .res { font-weight:800; direction:ltr; unicode-bidi:isolate; } .w { color:#6fd08f; } .l { color:#ff8a8e; }
 /* המשחק */
-#live { position:fixed; inset:0; background:linear-gradient(rgba(6,6,10,.35), rgba(6,6,10,.93) 58%), url(assets/ui/stadium-night.jpg) center 34%/cover; display:flex; flex-direction:column; align-items:center; padding:3vh 14px 14px; overflow:hidden; }
-#live::after { content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 100%, var(--team), transparent 72%); opacity:var(--flash,0); transition:opacity .9s; }
-.score { display:grid; grid-template-columns:1fr auto 1fr; gap:18px; align-items:center; width:min(860px,100%); text-align:center; } .score b { font-size:clamp(17px,3vw,27px); } .score small { display:block; color:var(--soft); }
-#digits { font-size:clamp(44px,9vw,84px); font-weight:900; direction:ltr; line-height:1; font-variant-numeric:tabular-nums; text-shadow:0 4px 18px #000; } #clock { font-size:21px; font-weight:700; margin:6px 0 14px; font-variant-numeric:tabular-nums; }
-#shout { font-size:clamp(23px,4.6vw,42px); font-weight:900; min-height:1.35em; text-align:center; text-shadow:0 3px 14px #000; } .noise { width:min(560px,92%); margin:10px 0 14px; } .noise span { display:flex; justify-content:space-between; font-size:14px; color:var(--soft); } .noise div { height:13px; background:#2c2933; border-radius:7px; overflow:hidden; margin-top:5px; } .noise i { display:block; height:100%; width:0; background:linear-gradient(90deg, var(--glow), var(--team)); transition:width .7s; }
-#feed { flex:1; min-height:0; overflow-y:auto; width:min(660px,100%); margin:0; padding:0; list-style:none; } #feed li { display:flex; gap:14px; padding:9px 12px; border-bottom:1px solid var(--line); background:rgba(12,11,16,.72); line-height:1.4; } #feed li b { min-width:46px; color:var(--soft); font-variant-numeric:tabular-nums; direction:ltr; } #feed li.big { background:color-mix(in srgb, var(--team) 40%, #121016); font-weight:800; } #feed li.bad { background:#2b2530; font-weight:700; } #controls { display:flex; gap:9px; flex-wrap:wrap; justify-content:center; padding-top:13px; z-index:2; } #controls [aria-pressed=true] { border-color:#fff; background:#4a4653; }
 @media (max-width:820px) { .grid { grid-template-columns:1fr; } .wide { display:none; } nav { margin:0; width:100%; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
@@ -42,7 +36,6 @@ ul.news { list-style:none; margin:0; padding:0; } ul.news li { padding:9px 0; bo
 <body>
 <header><div><h1 id="org"></h1><p id="who"></p></div><nav id="nav"></nav></header>
 <main id="page"></main>
-<div id="live" hidden></div>
 <script src="orgs.js"></script>
 <script src="season.js"></script>
 <script>
@@ -78,7 +71,7 @@ function home() {
     el("div", { className: "tie" }, side(m.home, "בית"), el("div", { className: "mid", textContent: "נגד" }), side(m.away, "חוץ")),
     el("div", { className: "facts" }, fact("מחזור", m.round + (m.playoff ? `, פלייאוף ${m.playoff}` : "")), fact("מתי", DATE.format(Season.date(m.day))), fact("אצטדיון", m.ground), fact("קהל צפוי", num(m.crowd.total)), fact("שלנו ביציע", num(m.ours)), m.round > 1 && fact("היריבה", `מקום ${m.foeRank}`)),
     el("p", { className: "why", textContent: m.why }),
-    el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: "למשחק", onclick: () => play(m) }), hero.clothes && el("a", { className: "btn", href: `march.html?match=${m.march}`, textContent: "קודם צעדה לאצטדיון" }), hero.clothes && el("a", { className: "btn", href: "bar.html", textContent: "ערב בבר" }), el("a", { className: "btn", href: "clothes.html", textContent: "הבגדים שלך" })))),
+    el("div", { className: "row" }, el("a", { className: "btn main", href: "match.html", textContent: "למשחק" }), hero.clothes && el("a", { className: "btn", href: `march.html?match=${m.march}`, textContent: "קודם צעדה לאצטדיון" }), hero.clothes && el("a", { className: "btn", href: "bar.html", textContent: "ערב בבר" }), el("a", { className: "btn", href: "clothes.html", textContent: "הבגדים שלך" }), el("button", { type: "button", textContent: "רק תוצאה, בלי לצפות", onclick: () => onlyScore(m) })))),
   el("div", {}, card("המצב בטבלה", tableOf(Season.mine().kind, t.slice(from, from + 5), from)), card("מה מדברים", S.news.length ? el("ul", { className: "news" }, ...S.news.slice(0, 5).map(n => el("li", { textContent: n.text }))) : el("p", { textContent: "העונה עוד לא התחילה. בקבוצה של הארגון כבר סופרים ימים." }))))];
 }
 /* אילו מקומות נותנים מה. מחזיקת הגביע מקבלת כרטיס משלה, לכן זה לפי הטבלה בלבד */
@@ -111,57 +104,15 @@ function summary() {
   return card(null, el("span", { className: "label hot", textContent: `סוף עונת ${year(o.year)}` }), el("h1", { textContent: title }), el("p", { className: "why", textContent: text }), el("ul", { className: "news" }, line("אלופת ליגת העל", o.champion), line("מחזיקת גביע המדינה", o.cup), ...Object.entries(o.europe).map(([n, v]) => line(v, n)), line("יורדות ללאומית", o.down.join(", ")), line("עולות לליגת העל", o.up.join(", "))), el("br"), el("button", { type: "button", className: "main", textContent: `לעונת ${year(o.year + 1)}`, onclick: () => { Season.newSeason(); save(); show("home"); } }));
 }
 
-/* ---------- קול של יציע: רעש שעולה ויורד עם המשחק ---------- */
-let audio = null, muted = false;
-function crowdSound() { try { const a = new AudioContext(), len = a.sampleRate * 4, b = a.createBuffer(2, len, a.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let v = 0; for (let i = 0; i < len; i++) { v = v * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = v * 6 * Math.min(1, i / 9000, (len - i) / 9000); } } const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; s.loop = true; f.type = "bandpass"; f.frequency.value = 620; f.Q.value = 0.5; g.gain.value = 0; s.connect(f).connect(g).connect(a.destination); s.start(); audio = { a, f, g }; } catch { audio = null; } }
-function hum(level, burst = 0) { if (!audio) return; const t = audio.a.currentTime, base = muted ? 0 : 0.05 + level / 100 * 0.22; audio.g.gain.cancelScheduledValues(t); audio.g.gain.setTargetAtTime(muted ? 0 : base + burst * 0.5, t, 0.12); audio.f.frequency.setTargetAtTime(560 + burst * 700, t, 0.15); if (burst) { audio.g.gain.setTargetAtTime(base, t + 2.6, 1.4); audio.f.frequency.setTargetAtTime(560, t + 2.6, 1.2); } }
-
-/* ---------- המשחק החי ---------- */
-const one = list => list[Math.floor(Math.random() * list.length)];
-const SAY = {
-  goal: [["גול!!! כל היציע אחד על השני!", 100, "יששששש!!!"], ["גול שלהם. שקט של שנייה, ואז הבס מתחיל שוב.", -24, "ממשיכים לשיר!"]],
-  miss: [["החמצה שלנו. אלפי ידיים על הראש.", 12, "אוווו!"], ["הם מתקרבים לשער. כל היציע שורק.", 7, "בוווז!"]],
-  post: [["המשקוף! חצי יציע כבר חגג.", 20, "לא יכול להיות!"], ["המשקוף מציל אותנו. מישהו מנשק את הצעיף.", 9, "וואו, ניצלנו"]],
-  yellow: [["כרטיס צהוב לשחקן שלנו. היציע לא מסכים.", 5, ""], ["צהוב ליריבה. מחיאות כפיים ציניות.", 5, ""]],
-  red: [["אדום לשחקן שלנו! כולם על הרגליים.", 14, "בושה!"], ["אדום להם! היציע משתגע.", 26, "החוצה! החוצה!"]],
-  penmiss: [["פנדל לנו… הוחמץ. שקט של בית קברות.", -20, "לא…"], ["פנדל להם, והשוער שלנו עוצר! כאילו הבקענו!", 55, "הצלה!!!"]],
-  var: [["גול שלנו… נפסל בבדיקת וידאו. היציע רותח.", 16, "נבדל?!"], ["גול שלהם נפסל! חוגגים את זה כמו גול.", 34, "אין גול!"]]
-};
-function play(m) {
-  if (!audio) crowdSound(); audio?.a.resume(); const g = Season.match(m), box = $("live"), score = [0, 0]; let noise = 34 + m.size * 8, t = 0, half = 1, at = 0, speed = 1, over = false, hold = 0, last = performance.now(), frame = 0;
-  const digits = el("div", { id: "digits", textContent: "0 - 0" }), clock = el("div", { id: "clock", textContent: "שריקת פתיחה" }), shout = el("div", { id: "shout" }), feed = el("ul", { id: "feed" }), bar = el("i"), volume = el("b"), controls = el("div", { id: "controls" });
-  shout.setAttribute("aria-live", "polite"); const team = n => el("div", {}, el("b", { textContent: n }), el("small", { textContent: org(n) }));
-  /* התוצאה כתובה משמאל לימין, לכן האורחת מופיעה ראשונה והמארחת מימין, כמו בלוח עברי */
-  const draw = () => { digits.textContent = `${score[1]} - ${score[0]}`; }, loud = v => { noise = Math.max(12, Math.min(100, v)); bar.style.width = noise + "%"; volume.textContent = noise > 85 ? "טירוף" : noise > 62 ? "חזק" : noise > 38 ? "שרים" : "מתוח"; };
-  const add = (when, text, cls = "") => { feed.prepend(el("li", { className: cls }, el("b", { textContent: when }), el("span", { textContent: text }))); }, call = text => { shout.textContent = text; clearTimeout(call.t); call.t = setTimeout(() => { shout.textContent = ""; }, 2600 / Math.sqrt(speed)); };
-  const lead = () => (m.us ? score[0] - score[1] : score[1] - score[0]);
-  function happen(e, quiet) { const [text, delta, cry] = SAY[e.type][e.ours ? 0 : 1], name = e.side ? m.away : m.home; if (e.type === "goal") { score[e.side]++; draw(); } add(e.clock, (e.type === "goal" ? `${name}, ${score[1]}:${score[0]}${e.pen ? " (פנדל)" : ""}. ` : "") + text, e.type === "goal" ? (e.ours ? "big" : "bad") : ""); if (quiet) return; loud(noise + delta); if (cry) call(cry); if (delta >= 26) { hum(noise, 1); box.style.setProperty("--flash", 0.75); setTimeout(() => box.style.setProperty("--flash", 0), 500); } else hum(noise, delta > 10 ? 0.35 : 0); if (e.type === "goal") hold = 2.4 / speed; }
-  function buttons() {
-    const b = (text, on, f, main) => { const x = el("button", { type: "button", textContent: text, onclick: f, className: main ? "main" : "" }); if (on !== null) x.setAttribute("aria-pressed", on); return x; };
-    controls.replaceChildren(...(over ? [b("להמשיך", null, close, true)] : [...[[1, "רגיל"], [3, "מהיר"]].map(([v, text]) => b(text, speed === v, () => { speed = v; buttons(); })), b("ישר לסוף", null, skip)]), b(muted ? "קול: כבוי" : "קול: פועל", null, () => { muted = !muted; hum(noise); buttons(); }));
-  }
-  function skip() { while (at < g.events.length) happen(g.events[at++], true); done(); }
-  function done() { if (over) return; over = true; cancelAnimationFrame(frame); const d = lead(); clock.textContent = "סיום"; clearTimeout(call.t); shout.textContent = d > 0 ? "ניצחנו!" : d < 0 ? "הפסדנו. ראש למעלה." : "תיקו"; loud(d > 0 ? 96 : d < 0 ? 26 : 48); hum(noise, d > 0 ? 1 : 0); add("סיום", d > 0 ? "השחקנים באים ליציע. שרים ביחד." : d < 0 ? "השחקנים באים להתנצל. חלק מוחאים כפיים, חלק כבר בחוץ." : "מחיאות כפיים קצרות, והביתה.", "big"); Season.finish(m, g.score); save(); buttons(); controls.querySelector(".main").focus(); }
-  function close() { hum(0); audio?.g.gain.setTargetAtTime(0, audio.a.currentTime, 0.4); box.hidden = true; document.body.style.overflow = ""; box.replaceChildren(); looking = m.round; if (Season.state.over) return show("home"); const L = Season.mine(); show("home"); $("page").prepend(card(`תוצאות מחזור ${m.round}`, gamesOf(L, L.rounds[m.round - 1], true)), el("br")); }
-  function tick(now) {
-    if (over) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; frame = requestAnimationFrame(tick);
-    if (hold > 0) { hold -= dt; return; }
-    t += dt * speed * 1.35; const start = half === 1 ? 0 : 45, minute = Math.floor(start + t), limit = g.ends[half - 1], base = half * 45;
-    while (at < g.events.length && g.events[at].half === half && g.events[at].m <= minute + 1 && hold <= 0) happen(g.events[at++]);
-    clock.textContent = minute >= base ? `דקה \u2066${base}+${Math.min(minute - base + 1, g.extra[half - 1])}\u2069` : `דקה ${minute + 1}`;
-    /* כשלא קורה כלום הרעש חוזר לאט למצב לפי התוצאה */
-    const want = 34 + m.size * 8 + Math.max(-1, Math.min(2, lead())) * 9; noise += (want - noise) * dt * 0.09 * speed; bar.style.width = noise + "%"; if (audio && Math.random() < dt) hum(noise);
-    if (start + t >= limit && !(g.events[at]?.half === half)) { if (half === 1) { half = 2; t = 0; hold = 2.6 / speed; clock.textContent = "מחצית"; call("מחצית"); add("מחצית", `${score[1]}:${score[0]}. ${lead() > 0 ? "ביציע שרים בלי הפסקה." : lead() < 0 ? "ביציע מדברים על החצי השני." : "הכול פתוח."}`); } else done(); }
-  }
-  box.replaceChildren(el("div", { className: "score" }, team(m.home), digits, team(m.away)), clock, shout, el("div", { className: "noise" }, el("span", {}, `היציע שלנו, ${num(m.ours)} איש`, volume), el("div", {}, bar)), feed, controls);
-  box.hidden = false; document.body.style.overflow = "hidden"; loud(noise); hum(noise); add("1", `${m.label}. ${num(m.crowd.total)} ב${m.ground}. היציע מתחיל לשיר.`); buttons(); frame = requestAnimationFrame(tick);
-}
+/* ---------- המשחק עצמו נמצא ב־match.html, בתלת ממד. כאן רק מראים את תוצאות המחזור כשחוזרים ---------- */
+function results() { const S = Season.state, L = Season.mine(), done = L.rounds.filter(r => r.games.some(g => g[2] !== null && [g[0], g[1]].includes(L.teams.indexOf(TEAM)))).length; show("home"); if (S.over || !done) return; $("page").prepend(card(`תוצאות מחזור ${done}`, gamesOf(L, L.rounds[done - 1], true)), el("br")); }
+function onlyScore(m) { Season.finish(m, Season.match(m).score); save(); results(); }
 
 /* ---------- התחלה ---------- */
 if (!TEAM) { document.querySelector("header").hidden = true; $("page").replaceChildren(card(null, el("h1", { textContent: "עוד אין לך ארגון" }), el("p", { className: "why", textContent: "קודם בוחרים שם, קבוצה ומראה. אחר כך המשרד שלך." }), el("a", { className: "btn main", href: "game.html", textContent: "ליצירת הדמות" }))); }
 else {
   const c = Season.club(TEAM), root = document.documentElement.style, [r, g, b] = [1, 3, 5].map(i => parseInt(c.color.slice(i, i + 2), 16)); root.setProperty("--team", c.color); root.setProperty("--team2", c.color2); root.setProperty("--on", r * 0.3 + g * 0.59 + b * 0.11 > 150 ? "#14120f" : "#fff"); root.setProperty("--glow", `rgb(${[r, g, b].map(v => Math.round(v + (255 - v) * 0.35)).join(" ")})`);
-  if (!Season.load(read(SAVE)?.[TEAM])) { Season.start(TEAM); save(); } show("home");
+  if (!Season.load(read(SAVE)?.[TEAM])) { Season.start(TEAM); save(); } if (location.hash === "#played") { history.replaceState(null, "", "manage.html"); results(); } else show("home");
 }
 </script>
 </body>

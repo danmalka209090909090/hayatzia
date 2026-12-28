@@ -19,7 +19,11 @@ const ARMS = {
   flare: () => ({ R: [[-0.35, 0.85, 0.15], [-0.12, 1, 0.1]] }),
   drum: t => { const k = hitting(t); return { R: [[-0.25, -0.75, 0.35], [0.12, 0.35 - k * 0.6, 0.8]], L: [[0.25, -0.75, 0.35], [-0.12, 0.35 - (1 - k) * 0.5, 0.8]] }; },
   hold: () => ({ R: [[-0.18, -0.85, 0.3], [0.02, 0.35, 0.9]], L: [[0.18, -0.85, 0.3], [-0.02, 0.35, 0.9]] }),       // מחזיקים את השלט
-  horn: () => ({ R: [[-0.4, -0.25, 0.65], [0.5, 0.75, 0.25]] })
+  horn: () => ({ R: [[-0.4, -0.25, 0.65], [0.5, 0.75, 0.25]] }),
+  up: t => { const k = hitting(t); return { R: [[-0.42, 0.75, 0.12 + k * 0.3], [-0.14 - k * 0.12, 1, 0.12]], L: [[0.42, 0.75, 0.12 + k * 0.3], [0.14 + k * 0.12, 1, 0.12]] }; },   // גול
+  head: () => ({ R: [[-0.85, 0.36, 0.3], [0.8, 0.62, -0.18]], L: [[0.85, 0.36, 0.3], [-0.8, 0.62, -0.18]] }),       // ידיים על הראש
+  boo: t => { const k = hitting(t); return { R: [[-0.25, 0.25 + k * 0.25, 0.9], [-0.05, 0.45 + k * 0.4, 0.9]] }; },
+  scarf: t => { const w = Math.sin(t * Math.PI) * 0.12; return { R: [[-0.6 + w, 0.75, 0.15], [-0.25 + w, 1, 0.12]], L: [[0.6 + w, 0.75, 0.15], [0.25 + w, 1, 0.12]] }; }
 };
 function pose(bones, name, t, turn = 0) {
   if (!ARMS[name]) return; const c = Math.cos(turn), s = Math.sin(turn), spin = d => [d[0] * c + d[2] * s, d[1], -d[0] * s + d[2] * c];
@@ -30,7 +34,8 @@ const armBones = model => { const f = n => model.getObjectByName("Bip01_" + n); 
 /* ---------- הקלטת התנועות לתמונה של מספרים ---------- */
 const WALK_ = 32, IDLE_ = 96;                            // תמונות בכל תנועה
 const MOVES = {};                                        // שם → שורה ראשונה ומספר שורות. זהה לכל הדמויות
-{ let row = 0; for (const [name, n] of [["walk", WALK_], ["idle", IDLE_], ["pump", WALK_ * 2], ["clap", WALK_ * 2], ["flag", WALK_ * 2], ["flare", WALK_], ["hold", WALK_], ["drum", WALK_ * 2], ["pumpStand", WALK_ * 2], ["clapStand", WALK_ * 2], ["flagStand", WALK_ * 2], ["flareStand", WALK_], ["holdStand", WALK_]]) { MOVES[name] = { row, n }; row += n; } MOVES.total = row; }
+function setMoves(list) { for (const k in MOVES) delete MOVES[k]; let row = 0; for (const [name, n] of list) { MOVES[name] = { row, n }; row += n; } MOVES.total = row; }   // כל מקום מבקש רק את התנועות שהוא צריך
+setMoves([["walk", WALK_], ["idle", IDLE_], ["pump", WALK_ * 2], ["clap", WALK_ * 2], ["flag", WALK_ * 2], ["flare", WALK_], ["hold", WALK_], ["drum", WALK_ * 2], ["pumpStand", WALK_ * 2], ["clapStand", WALK_ * 2], ["flagStand", WALK_ * 2], ["flareStand", WALK_], ["holdStand", WALK_]]);
 function welded(g, group) {                              // מאחד נקודות זהות, כדי שכרטיס המסך יעבוד פחות
   const names = ["position", "normal", "uv", "skinIndex", "skinWeight"], out = Object.fromEntries(names.map(n => [n, []])), seen = new Map(), index = [];
   for (let i = group.start; i < group.start + group.count; i++) {
@@ -45,29 +50,36 @@ function welded(g, group) {                              // מאחד נקודו�
 }
 const recorded = {};
 const record = index => recorded[index] || (recorded[index] = recordMoves(index));
-async function recordMoves(index) {
-  const base = await loadBase(index), model = THREE.SkeletonUtils.clone(base.model), holder = new THREE.Group(); holder.add(model); model.position.set(0, 0, 0); model.rotation.set(0, 0, 0);
+const recordMoves = async index => bakeMoves(await loadBase(index), MOVES, crowdFrame);
+/* איך עומד אדם בקהל בתמונה אחת של תנועה */
+function crowdFrame(name, i, n, { act, mixer, model, arms }) {
+  const still = name === "idle" || name === "sit" || name.endsWith("Stand"), a = still ? act.idle : act.walk, k = i / n, d = a.getClip().duration, loops = n / WALK_;
+  if (!i) { mixer.stopAllAction(); a.reset().play(); } a.time = still ? (name === "idle" ? k * d : 0.6 + Math.sin(k * Math.PI * 2) * 0.35) : (k * loops * d) % d; mixer.update(0);
+  model.position.y = name === "sit" ? -0.43 : 0; model.updateMatrixWorld(true);
+  if (name === "sit") for (const [s, x] of [["L", 0.12], ["R", -0.12]]) { const [t, c, f] = ["Thigh", "Calf", "Foot"].map(b => model.getObjectByName(`Bip01_${s}_${b}`)); aim_(t, c, [x, -0.05, 1]); aim_(c, f, [0, -1, 0.12]); }
+  else pose(arms, name.replace("Stand", ""), k * loops * 2 % 2); model.updateMatrixWorld(true);
+}
+async function bakeMoves(base, table, frame_) {
+  const model = THREE.SkeletonUtils.clone(base.model), holder = new THREE.Group(); holder.add(model); model.position.set(0, 0, 0); model.rotation.set(0, 0, 0);
   const meshes = []; model.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
-  const mesh = meshes[0], { bones, boneInverses } = mesh.skeleton, wide = bones.length * 3, data = new Float32Array(wide * MOVES.total * 4), hands = new Float32Array(MOVES.total * 9), neck = model.getObjectByName("Bip01_Neck"), arms = armBones(model);
+  const mesh = meshes[0], { bones, boneInverses } = mesh.skeleton, wide = bones.length * 3, data = new Float32Array(wide * table.total * 4), hands = new Float32Array(table.total * 9), neck = model.getObjectByName("Bip01_Neck"), arms = armBones(model);
   const mixer = new THREE.AnimationMixer(model), act = {};
-  for (const name of ["walk", "idle"]) {
+  for (const name of Object.keys(base.motions)) {
     const clip = base.motions[name].clone(); clip.tracks = clip.tracks.filter(t => model.getObjectByName(THREE.PropertyBinding.parseTrackName(t.name).nodeName));
     for (const t of clip.tracks) if (t.name === "Bip01.position") for (let i = 0; i < t.values.length; i += 3) { t.values[i] = t.values[0]; t.values[i + 2] = t.values[2]; }
     act[name] = mixer.clipAction(clip);
   }
   const m = new THREE.Matrix4(), hand = new THREE.Vector3(); let since = performance.now();
-  for (const [name, { row, n }] of Object.entries(MOVES)) {
-    if (name === "total") continue; const still = name === "idle" || name.endsWith("Stand"), a = still ? act.idle : act.walk, arm = name.replace("Stand", "");
-    mixer.stopAllAction(); a.reset().play(); const d = a.getClip().duration, loops = n / WALK_;
+  for (const [name, { row, n }] of Object.entries(table)) {
+    if (name === "total") continue;
     for (let i = 0; i < n; i++) {
-      const k = i / n; a.time = still ? (name === "idle" ? k * d : 0.6 + Math.sin(k * Math.PI * 2) * 0.35) : (k * loops * d) % d; mixer.update(0);
-      model.updateMatrixWorld(true); pose(arms, arm, k * loops * 2 % 2); model.updateMatrixWorld(true);
+      frame_(name, i, n, { act, mixer, model, arms });
       for (let b = 0; b < bones.length; b++) { m.multiplyMatrices(bones[b].matrixWorld, boneInverses[b]).multiply(mesh.bindMatrix); const e = m.elements, at = ((row + i) * wide + b * 3) * 4; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[at + r * 4 + c] = e[c * 4 + r]; }
       ["R", "L"].forEach((s, j) => { hand.setFromMatrixPosition(arms[s][2].matrixWorld); hands.set([hand.x, hand.y, hand.z], (row + i) * 9 + j * 3); }); hand.setFromMatrixPosition(neck.matrixWorld); hands.set([hand.x, hand.y, hand.z], (row + i) * 9 + 6);
       if (performance.now() - since > 14) { await breath(); since = performance.now(); }
     }
   }
-  const moves = new THREE.DataTexture(data, wide, MOVES.total, THREE.RGBAFormat, THREE.FloatType); moves.needsUpdate = true;
+  const moves = new THREE.DataTexture(data, wide, table.total, THREE.RGBAFormat, THREE.FloatType); moves.needsUpdate = true;
   const parts = [], mats = [].concat(mesh.material), g = mesh.geometry;
   const join = list => { const all = list.map(x => welded(g, x)); return all.length === 1 ? all[0] : fuse(all); };
   for (const kind of ["head", "body"]) { const groups = g.groups.filter(x => new RegExp(kind, "i").test(mats[x.materialIndex].name)); if (groups.length) parts.push({ kind, geo: join(groups) }); }
@@ -101,7 +113,7 @@ const flock = [];
 async function dressFlock(index, look, count, detail = 1024) {
   const { base, moves, hands, parts } = await record(index), layers = makeLayers(detail, detail, 64);
   paintPerson({ id: index, skin: base.skin, light: base.light, layers }, look);
-  const group = { index, hands, people: [], meshes: [], move: new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3) }; group.move.setUsage(THREE.DynamicDrawUsage);
+  const group = { index, layers, hands, people: [], meshes: [], move: new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3) }; group.move.setUsage(THREE.DynamicDrawUsage);
   for (const { kind, geo } of parts) {
     const g = geo.clone(); g.setAttribute("aMove", group.move); const head = kind === "head";
     const mesh = new THREE.InstancedMesh(g, movingMaterial({ map: head ? layers.head.texture : layers.body.texture, normalMap: head ? base.faceDepth : base.bodyDepth, roughness: head ? 0.62 : 0.8 }, moves), count);
@@ -124,7 +136,7 @@ function moveCrowd(dt, beat) {
       p.walked += dt * (p.speed ?? 1) * p.pace / 1.0667; p.mix = Math.max(0, p.mix - dt * 3.5);
       if (p.hidden) continue;
       const at = name => rowOf(p, name, name === "idle" || name === "flareStand" || name === "holdStand" ? p.phase + p.walked * 0.09 : ARMS[name.replace("Stand", "")] && MOVES[name].n > WALK_ ? beat / 4 + Math.floor(p.phase * 4) / 4 + (p.phase * 7 % 1 - 0.5) * 0.045 : p.phase + p.walked);
-      p.row = at(p.move); posV.set(p.x, p.y || 0, p.z); ballV.center.set(p.x, 1, p.z);
+      p.row = at(p.move); posV.set(p.x, p.y || 0, p.z); ballV.center.set(p.x, (p.y || 0) + 1, p.z);
       if (!sight.intersectsSphere(ballV) || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < 0.7) { p.seen = false; continue; }
       p.seen = true;
       mat_4.compose(posV, qYaw.setFromAxisAngle(upAxis, p.yaw), sizeV.set(p.wide, p.tall, p.wide));
@@ -138,5 +150,5 @@ function act_(p, name) { if (p.move === name) return; p.last = p.move; p.move = 
 /* איפה היד או הצוואר של אדם בקהל עכשיו. which: 0 יד ימין, 1 יד שמאל, 2 צוואר */
 function handOf(p, which, out) {
   const at = p.row * 9 + which * 3, h = p.group.hands, c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = h[at] * p.wide, z = h[at + 2] * p.wide;
-  return out.set(p.x + x * c + z * s, h[at + 1] * p.tall, p.z - x * s + z * c);
+  return out.set(p.x + x * c + z * s, (p.y || 0) + h[at + 1] * p.tall, p.z - x * s + z * c);
 }
