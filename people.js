@@ -1,0 +1,112 @@
+/* האנשים בסיפור, איך הם זזים ומדברים, והשיחות. משותף לכל המקומות במשחק */
+"use strict";
+document.documentElement.style.setProperty("--team", main);
+document.documentElement.style.setProperty("--glow", "#ffcf5a");
+const wait = ms => new Promise(done => setTimeout(done, ms));
+const NAME = hero?.name?.trim().split(/\s+/)[0] || "אחי", ORG = look.print.trim() || "הארגון";
+
+/* ---------- אנשים ---------- */
+class Actor {
+  constructor(id, name, person, x, z, yaw) {
+    Object.assign(this, { id, name, person, yaw, home: [x, z, yaw], path: [], speed: 1.35, talking: 0, act: "", blink: Math.random() * 4, nod: Math.random() * 9, watch: true, face: null });
+    this.root = new THREE.Group(); this.root.add(person.model); this.root.position.set(x, 0, z); this.root.rotation.y = yaw;
+    scene.add(this.root); person.model.visible = true; under(0, 0, 0.72, 0.6, this.root, 0.008);
+    const bone = n => person.model.getObjectByName("Bip01_" + n);
+    this.head = bone("Head"); this.jaw = bone("MJaw"); this.lids = [bone("LEyeBlinkTop"), bone("REyeBlinkTop")]; this.nose = bone("MNose");
+    this.pick = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.85, 8), new THREE.MeshBasicMaterial()); this.pick.position.y = 0.92; this.pick.visible = false; this.pick.userData.actor = this; this.root.add(this.pick);
+    this.turn = 0;
+    this.play("idle"); person.acts.idle.time = Math.random() * 11; person.acts.idle.timeScale = 0.85 + Math.random() * 0.3;
+  }
+  get x() { return this.root.position.x; } get z() { return this.root.position.z; }
+  play(name) {
+    if (this.act === name) return;
+    const { acts } = this.person;
+    acts[this.act]?.fadeOut(0.25); acts[name].reset().fadeIn(0.25).play(); this.act = name;
+  }
+  goTo(x, z, yaw) { this.path = route(this.x, this.z, x, z, this); this.end = yaw; return new Promise(done => { this.arrived = done; }); }
+  lookAt(x, z) { this.end = undefined; this.yaw = Math.atan2(x - this.x, z - this.z); }
+  update(dt) {
+    if (this.path.length) {
+      const [tx, tz] = this.path[0], dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz), step = this.speed * dt;
+      if (d <= step) { this.root.position.set(tx, 0, tz); this.path.shift(); if (!this.path.length) { if (this.end !== undefined) this.yaw = this.end; this.arrived?.(); this.arrived = null; } }
+      else { this.root.position.x += dx / d * step; this.root.position.z += dz / d * step; this.yaw = Math.atan2(dx, dz); }
+      this.moving = true;
+    } else if (this !== me && !this.led) this.moving = false;   // led: צועד עם הקהל
+    if (this.act !== "cheer" || this.moving) this.play(this.moving ? "walk" : "idle");
+    if (this.act === "walk") this.person.acts.walk.timeScale = this.speed / 1.35;
+    let turn = this.yaw - this.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    this.root.rotation.y += turn * Math.min(1, dt * 9);
+    this.person.mixer.update(dt);
+    this.life(dt);
+  }
+  life(dt) {                                             // מבט, דיבור ומצמוץ, מעל התנועה עצמה
+    const target = this.face || (this !== me && this.watch && Math.hypot(me.x - this.x, me.z - this.z) < 3 ? me : null);
+    let want = 0;
+    if (target && this.act !== "cheer") { want = Math.atan2(target.x - this.x, target.z - this.z) - this.root.rotation.y; want = Math.atan2(Math.sin(want), Math.cos(want)); if (Math.abs(want) > 1.9) want = 0; want = Math.max(-0.95, Math.min(0.95, want)); }
+    this.turn += (want - this.turn) * Math.min(1, dt * 4);
+    this.nod += dt;
+    const parent = this.head.parent.getWorldQuaternion(Q1), nod = this.talking ? Math.sin(this.nod * 5.1) * 0.035 + Math.sin(this.nod * 2.3) * 0.03 : 0;
+    Q2.setFromAxisAngle(UP, this.turn * 0.85);
+    if (nod) Q2.multiply(Q3.setFromAxisAngle(SIDE.set(Math.cos(this.root.rotation.y), 0, -Math.sin(this.root.rotation.y)), nod));
+    this.head.quaternion.premultiply(parent).premultiply(Q2).premultiply(parent.invert());
+    if (this.arm) pose(this.arms || (this.arms = armBones(this.person.model)), this.arm, (this.beat || 0) % 2, this.root.rotation.y);
+    if (this.jaw && this.talking) this.jaw.rotateZ(-JAW * Math.max(0, Math.sin(this.nod * 13) * 0.6 + Math.sin(this.nod * 7.7) * 0.5));
+    if (this.shape) { this.nose?.scale.setScalar(this.shape.nose); this.jaw?.scale.set(this.shape.jaw, 1, this.shape.jaw); this.head.scale.setScalar(this.shape.head); }
+  }
+}
+const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(), JAW = 0.16;
+
+/* כולם בנויים מהדמויות המציאותיות, אבל אף אחד לא מקבל את הדמות שהשחקן בחר */
+const others = CHARACTERS.map((c, i) => i).filter(i => i !== look.character);
+const pickBase = (...wish) => wish.find(i => others.includes(i));
+const plainLook = { pants: "#1d2a4a", shoes: "#151515", skin: "טבעי", hairColor: "טבעי", height: "רגיל", build: "רגיל", glasses: "בלי", scarf: "בלי", cap: "בלי", mask: "בלי", design: "הקלאסית" };
+const light = second === "#151515" ? "#6b6e76" : second;
+const CAST = {
+  sasson: { name: "ששון \"הדוב\"", at: [0.2, -2.05, 0], base: pickBase(2, 5), look: { build: "רחב", height: "גבוה", design: "הקלאסית", pants: "#151515", shoes: "#6b6e76", scarf: main, hairColor: "אפור" }, shape: { nose: 1.12, jaw: 1.08, head: 1.04 } },
+  nir: { name: "ניר", at: [-3.0, 3.05, 2.6], base: pickBase(0, 4), look: { build: "רזה", design: "חצי חצי", shoes: light, hairColor: "ג'ינג'י" }, shape: { nose: 0.95, jaw: 0.95, head: 0.99 } },
+  avi: { name: "אבי", at: [-4.9, 0.35, 0.9], base: pickBase(5, 1), look: { build: "רחב", hairColor: "אפור", design: "הקבוצתית", glasses: "ראייה", height: "נמוך" }, shape: { nose: 1.2, jaw: 1.05, head: 1.01 } },
+  omer: { name: "עומר", at: [4.3, 0.95, -2.2], base: pickBase(6, 1), look: { design: "הסוואה" }, shape: { nose: 1, jaw: 0.96, head: 1 } },
+  stranger: { name: "הזר", at: [-3.35, -2.1, 2.5], base: pickBase(7, 1), look: { plain: true, glasses: "שמש", pants: "#6b6e76" }, shape: { nose: 1.08, jaw: 1, head: 1 } },
+  moti: { name: "מוטי הברמן", at: [1.9, -3.95, 0], base: pickBase(3, 1), look: { plain: true, skin: "שזוף", hairColor: "שחור", build: "רחב" }, shape: { nose: 1.16, jaw: 1.1, head: 1.02 } },
+  dudu: { name: "דודו", at: [3.0, 3.0, 2.9], base: pickBase(4, 1), look: { hairColor: "שחור", skin: "שזוף", design: "פס חזה", height: "נמוך" }, shape: { nose: 0.96, jaw: 0.94, head: 0.98 } },
+  roi: { name: "רועי", at: [3.75, 2.35, -1.5], base: pickBase(1, 0), look: { skin: "שזוף", hairColor: "שחור", design: "אלכסון", glasses: "ראייה", height: "גבוה", pants: "#151515" }, shape: { nose: 1.1, jaw: 1.03, head: 1 } }
+};
+for (const c of Object.values(CAST)) {                   // אף אחד לא לובש בדיוק מה שהשחקן לובש
+  if (!c.look.plain && c.look.design === look.design) c.look.design = look.design === "שרוולים" ? "הקלאסית" : "שרוולים";
+  if (c.look.mask && c.look.mask === look.mask) c.look.mask = look.mask === "שחורה" ? "בצבעי הקבוצה" : "שחורה";
+}
+let me = null; const people = {};
+const cast = () => Object.values(people);
+
+/* ---------- שיחה ---------- */
+let advance = null, speaking = null;
+async function say(who, text) {
+  $("talk").hidden = false; $("answers").replaceChildren();
+  const line = $("line"), b = document.createElement("b"), span = document.createElement("span"), more = document.createElement("small");
+  b.textContent = who.name; more.textContent = "לחיצה או רווח להמשך"; line.replaceChildren(b, span);
+  if (speaking) speaking.talking = 0;
+  speaking = who; who.talking = 1; babble(who);
+  let skip = false; advance = () => { skip = true; };
+  for (let i = 1; i <= text.length && !skip; i++) { span.textContent = text.slice(0, i); await wait(24); }
+  span.textContent = text; who.talking = 0; line.append(more);
+  await new Promise(done => { advance = done; }); advance = null;
+}
+function ask(options) {                                  // שתי תשובות לכל היותר, במילים של השחקן
+  return new Promise(done => {
+    $("answers").replaceChildren(...options.map((text, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = text;
+      b.onclick = () => { $("answers").replaceChildren(); done(i); }; return b;
+    }));
+  });
+}
+/* ---------- שמות מעל הראש ---------- */
+const tags = new Map(), at = new THREE.Vector3();
+function label(thing, text, height, target) {
+  let t = tags.get(thing); if (!t) { t = document.createElement("div"); t.className = "tag"; $("tags").append(t); tags.set(thing, t); }
+  at.set(thing.x, height, thing.z).project(camera);
+  const show = at.z < 1 && Math.abs(at.x) < 1.05 && Math.abs(at.y) < 1.1 && (mode === "walk" || mode === "choose") && (target || Math.hypot(thing.x - me.x, thing.z - me.z) < 3.2);
+  t.hidden = !show; if (!show) return;
+  t.textContent = text; t.classList.toggle("goal", !!target);
+  t.style.transform = `translate(${(at.x + 1) / 2 * innerWidth}px, ${(1 - at.y) / 2 * innerHeight}px) translate(-50%, -100%)`;
+}
+

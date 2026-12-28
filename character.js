@@ -488,13 +488,13 @@ function artwork(textColor) {                       // הסמל, או רק הש�
 }
 
 /* מלביש דמות לפי look. לכל דמות אפשר לתת look אחר */
-function outfit(person, look) {
-  const { id, skin, lashes, light, model, base, glasses, layers } = person, { scarfMat, capGroup, capMat } = person.extras;
+function paintPerson(person, look) {
+  const { id, skin, light, layers } = person;
   const vec = c => new THREE.Vector3(...c), share = hex => vec(rgb(hex).map(c => c / 255));
   const tone = vec(SKIN[look.skin] || SKIN["טבעי"]), hair = HAIR[look.hairColor], tint = vec((hair || [0, 0, 0]).map(c => c / 255));
-  const { colors } = DESIGNS[look.design], bright = rgb(colors[0]).reduce((a, b) => a + b) > 450;
-  const art = artwork(bright ? "#151515" : "#ffffff"), up = 1.78 * 0.01;
-  layers.body.paint([id, look.skin, look.design, look.pants, look.shoes, art.key, !!look.plain].join("|"), {
+  const colors = look.colors || DESIGNS[look.design].colors, bright = rgb(colors[0]).reduce((a, b) => a + b) > 450;
+  const art = look.art || artwork(bright ? "#151515" : "#ffffff"), up = 1.78 * 0.01;
+  layers.body.paint([id, look.skin, look.design, look.pants, look.shoes, art.key, !!look.plain, look.colors].join("|"), {
     uBody: skin.body, uMask: skin.mask, uAt: skin.at, uArt: art.texture, uTone: tone, uDesign: Object.keys(DESIGNS).indexOf(look.design),
     uShirt: [0, 1, 2].map(i => share(colors[i] || colors[0])), uPants: share(look.pants), uShoes: share(look.shoes),
     uLight: vec([1, 2, 3].map(i => (light[i] || 128) / 255)),
@@ -505,6 +505,10 @@ function outfit(person, look) {
     uHead: skin.head, uHair: skin.hair, uTone: tone, uTint: tint, uDye: !!hair, uCap: id === 6,
     uKind: Math.max(0, ["בלי", "שחורה", "בצבעי הקבוצה", "גרב"].indexOf(look.mask)), uMain: share(main), uSecond: share(second)
   });
+  return { tint, hair };
+}
+function outfit(person, look) {
+  const { id, lashes, model, base, glasses, layers } = person, { scarfMat, capGroup, capMat } = person.extras, { tint, hair } = paintPerson(person, look);
   if (lashes) {                                     // שכבת השיער השקופה
     layers.strands.paint(id + look.hairColor, { uHair: lashes.texture, uTint: tint, uDye: !!hair, uAround: lashes.around / 255 });
     lashes.material.visible = look.mask !== "גרב" && !lashes.messy;   // הגרב מכסה את השיער

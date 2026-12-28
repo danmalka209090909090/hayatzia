@@ -2,346 +2,427 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>היציע — הצעדה</title>
+<link rel="stylesheet" href="play.css">
 <style>
-  * { box-sizing:border-box; }
-  body { margin:0; overflow:hidden; background:#0b0a0c; color:#f2ece4; font-family:"Segoe UI",Arial,sans-serif; touch-action:none; user-select:none; }
-  canvas { display:block; }
-  .panel { position:fixed; background:rgba(12,10,14,.78); border-radius:12px; padding:10px 14px; }
-  #hud { top:10px; right:10px; width:230px; font-size:14px; }
-  .bar { height:8px; background:#322c36; border-radius:4px; overflow:hidden; margin:3px 0 6px; }
-  .bar i { display:block; height:100%; width:0; background:#f0a52b; }
-  #goal { top:10px; left:10px; max-width:min(300px,45vw); font-size:15px; }
-  #talk { bottom:150px; left:50%; transform:translateX(-50%); width:min(520px,92vw); text-align:center; font-size:17px; }
-  #talk b { color:#f0a52b; }
-  #beat { position:fixed; bottom:24px; left:50%; width:96px; height:96px; margin-left:-48px; border-radius:50%; border:3px solid #fff8; background:#d8282f; color:#fff; font:700 17px "Segoe UI",sans-serif; cursor:pointer; }
-  #ring { position:fixed; bottom:24px; left:50%; width:96px; height:96px; margin-left:-48px; border-radius:50%; border:4px solid #f0a52b; pointer-events:none; }
-  .pad { position:fixed; width:58px; height:58px; border-radius:14px; border:0; background:rgba(12,10,14,.7); color:#fff; font-size:24px; }
-  #act { position:fixed; right:18px; bottom:28px; width:88px; height:88px; border-radius:50%; border:3px solid #f0a52b; background:#17141a; color:#fff; font:700 16px "Segoe UI",sans-serif; }
-  #cover { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(8,6,10,.86); text-align:center; padding:20px; }
-  #cover div { max-width:460px; line-height:1.7; }
-  #cover h1 { font-size:44px; margin:0; }
-  #cover input { width:100%; padding:11px; font-size:17px; border-radius:8px; border:1px solid #444; background:#17141a; color:#fff; text-align:center; }
-  #cover button { width:100%; margin-top:10px; padding:13px; font-size:18px; font-weight:700; border:0; border-radius:10px; background:#d8282f; color:#fff; cursor:pointer; }
-  [hidden] { display:none !important; }
+  #drum { bottom:3vh; left:auto; right:16px; transform:none; }
+  #ring { width:112px; height:112px; font-size:18px; margin-bottom:6px; }
+  #song { position:fixed; bottom:20vh; left:150px; right:150px; text-align:center; pointer-events:none; text-shadow:0 2px 8px #000; font-weight:800; font-size:clamp(20px, 3.4vw, 34px); }
+  #song small { display:block; font-size:14px; font-weight:600; color:#d8cfdc; }
+  #prompt { bottom:27vh; }
+  #talk { bottom:3vh; width:min(600px, calc(100vw - 300px)); }
+  @media (max-width:700px) { #talk { width:calc(100vw - 24px); bottom:170px; } #song { left:12px; right:140px; } }
 </style>
 </head>
 <body>
-<div id="hud" class="panel">
-  אווירה בצעדה<div class="bar"><i id="mood"></i></div>
-  הכבוד שלך<div class="bar"><i id="respect"></i></div>
+<div id="stage"></div>
+<div id="lens"></div>
+<div id="tags"></div>
+<div id="song" hidden><small id="songName"></small><span id="songLine"></span></div>
+<div id="goal" hidden><b id="far">מה עכשיו</b><span id="goalText"></span></div>
+<div id="meters" hidden>
+  האווירה בצעדה<div class="bar"><i id="m-mood" style="background:#e8483a"></i></div>
+  כבוד<div class="bar"><i id="m-respect" style="background:#f2b01e"></i></div>
+  נאמנות<div class="bar"><i id="m-loyalty" style="background:#3fae6a"></i></div>
+  חום מהמשטרה<div class="bar" style="margin-bottom:2px"><i id="m-heat" style="background:#4f8cff"></i></div>
 </div>
-<div id="goal" class="panel"></div>
-<div id="talk" class="panel" hidden></div>
-<button id="beat" type="button">שיר!</button>
-<div id="ring"></div>
-<button class="pad" data-k="up"    style="left:76px; bottom:82px">▲</button>
-<button class="pad" data-k="down"  style="left:76px; bottom:16px">▼</button>
-<button class="pad" data-k="left"  style="left:10px; bottom:16px">◀</button>
-<button class="pad" data-k="right" style="left:142px; bottom:16px">▶</button>
-<button id="act" type="button">פעולה</button>
+<button type="button" id="prompt" hidden></button>
+<div id="talk" hidden><div id="line" role="status"></div><div id="answers"></div></div>
+<div id="drum" hidden><button type="button" id="ring"><span id="ringText">שיר!</span><i></i></button><div id="drumInfo" style="text-shadow:0 1px 4px #000; font-size:13px"></div></div>
+<div id="chant"></div>
+<button type="button" id="sound" aria-pressed="true" hidden>קול: פועל</button>
 <div id="cover"><div>
-  <h1>היציע</h1>
-  <p>דימונה, שעתיים לפני משחק הגביע. הארגון צועד למגרש, וזה היום הראשון שלך.</p>
-  <input id="name" maxlength="20" placeholder="איך קוראים לך?" autocomplete="off">
-  <button id="go" type="button">יוצאים לצעדה</button>
-  <p>הליכה: חצים או WASD · שיר: רווח, כשהעיגול נסגר · פעולה: E</p>
+  <h1 id="coverTitle">הצעדה</h1>
+  <p id="coverText"></p>
+  <p class="help" id="coverHelp">אתה צועד לבד עם כולם, והמסך זז איתך. החיצים או WASD: לזוז בין האנשים או לצאת הצידה.<br>רווח, כשהעיגול נסגר: לשיר על הקצב. לדבר עם מישהו: להתקרב ורווח.</p>
+  <button type="button" class="main" id="enter" disabled>טוען…</button>
+  <p><a href="bar.html" style="color:#b8afbd">חזרה לבר</a></p>
 </div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.7.4/umd/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/curves/NURBSUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/curves/NURBSCurve.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/TGALoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/RGBELoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="character.js"></script>
+<script src="world.js"></script>
+<script src="people.js"></script>
+<script src="street.js"></script>
+<script src="crowd.js"></script>
+<script src="flares.js"></script>
 <script>
 "use strict";
-const $ = id => document.getElementById(id);
-if (!window.THREE) {
-  $("cover").firstElementChild.textContent = "לא הצלחתי לטעון את מנוע התלת־ממד. בדוק שיש חיבור לאינטרנט ורענן את הדף.";
-  throw new Error("three.js not loaded");
-}
+/* ---------- מצב ---------- */
+const stats = { respect: 10, loyalty: 30, heat: 5, ...hero?.stats, mood: 35 }, role = ["תוף", "דגל", "מגפון"].includes(hero?.role) ? hero.role : "דגל";
+const past = hero?.marches || { count: 0, recent: [], songs: [] };                // מה כבר היה, כדי שלא יחזור
+const BEAT = 0.56, PACE = 1.28;                          // הקצב, ומהירות ההליכה שמתאימה לו
+let mode = "cover", goalTarget = null, front = START - 6, going = false, pace_ = 0, wish = 1, near = null, pending = null, focus = null, shot = null, finished = false;
+/* המשחק של היום: רוב השבועות רגילים, ולפני משחק גדול כל הצעדה נדלקת */
+const MATCHES = { regular: "", derby: "הלילה דרבי", title: "הלילה משחק על האליפות" }, askedMatch = new URLSearchParams(location.search).get("match"), match = askedMatch in MATCHES ? askedMatch : past.big === false || (past.big === undefined && Math.random() < 0.4) ? choose_(["derby", "title"]) : "regular", BIG = match !== "regular";
+const S = { drum: true, flare: false, hits: 0, done: [], told: 0 };
+function add(key, n) { stats[key] = Math.max(0, Math.min(100, stats[key] + n)); showStats(); }
+function showStats() { for (const k in stats) $("m-" + k).style.width = stats[k] + "%"; }
+function goal(text, target = null) { $("goalText").textContent = text; goalTarget = target; }
+const free = () => goal(`תצעד עם כולם ותשיר על הקצב`);
+const route = (ax, az, bx, bz) => [[bx, bz]];
+const mix = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
 
-/* ---------- עולם ---------- */
-const END = -230, BEAT = 0.6;
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xf2a66a);
-scene.fog = new THREE.Fog(0xf2a66a, 45, 150);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
-function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-}
-addEventListener("resize", resize); resize();
-scene.add(new THREE.HemisphereLight(0xffe2c4, 0x6b4a3a, 0.85));
-const sun = new THREE.DirectionalLight(0xffc080, 0.8);
-sun.position.set(20, 30, 10); scene.add(sun);
-
-const mats = {};
-const mat = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
-function box(w, h, d, color, x, y, z, parent = scene) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
-  m.position.set(x, y, z); parent.add(m); return m;
-}
-
-box(400, 1, 420, 0xc99a68, 0, -0.55, -130);             // מדבר
-box(14, 0.1, 320, 0x44404a, 0, 0, -120);                // כביש
-for (const x of [-9, 9]) box(4, 0.2, 320, 0xb9a692, x, 0, -120);
-for (let z = 20; z > -250; z -= 8) box(0.25, 0.02, 3, 0xeeeeee, 0, 0.07, z);
-
-const walls = [0xe8d6b8, 0xd9c2a0, 0xf0e2cc, 0xcfae88];
-for (let z = 20, i = 0; z > -220; z -= 13, i++) {
-  for (const side of [-1, 1]) {
-    const h = 5 + ((i * 7 + side * 3 + 11) % 6);
-    box(7, h, 9, walls[(i + (side > 0 ? 2 : 0)) % 4], side * 15.5, h / 2, z);
-    for (let y = 2; y < h - 1; y += 2.4)
-      for (const dz of [-2.6, 0, 2.6]) box(0.1, 1.1, 1.3, 0x4a6478, side * 11.95, y, z + dz);
-  }
-  for (const side of [-1, 1]) {                          // דקלים
-    box(0.35, 4, 0.35, 0x8a6240, side * 10, 2, z - 6.5);
-    for (let k = 0; k < 4; k++) box(2.6, 0.12, 0.6, 0x3f7a42, side * 10, 4.1, z - 6.5).rotation.y = k * Math.PI / 4;
-  }
-}
-
-/* שער המגרש */
-for (const x of [-8, 8]) box(2, 9, 2, 0xd8282f, x, 4.5, END - 6);
-box(18, 2.4, 1.4, 0xd8282f, 0, 9, END - 6);
-for (const x of [-30, 30]) { box(0.6, 18, 0.6, 0x777777, x, 9, END - 25); box(4, 2, 0.6, 0xfff6cc, x, 18, END - 25); }
-for (let x = -5; x <= 5; x += 3.3) box(0.25, 1.2, 4, 0x999999, x, 0.6, END - 4);
-
-function label(text, bg, w) {
-  const c = document.createElement("canvas"); c.width = 512; c.height = 128;
-  const g = c.getContext("2d");
-  g.fillStyle = bg; g.fillRect(0, 0, 512, 128);
-  g.fillStyle = "#fff"; g.font = "bold 70px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "rtl";
-  g.fillText(text, 256, 68, 490);
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide }));
-}
-const gateSign = label("אצטדיון דימונה", "#8d171c", 9); gateSign.position.set(0, 9, END - 5.2); scene.add(gateSign);
-
-/* ---------- אנשים ---------- */
-const skins = [0xe0ac7e, 0xc68e62, 0xa96f4a, 0xf0c49c, 0x7a4a30];
-function person(shirt, i, extra = {}) {
-  const g = new THREE.Group(), skin = skins[i % skins.length];
-  const limb = (w, h, color, x, y) => {                  // איבר שמסתובב מהמפרק
-    const pivot = new THREE.Group(); pivot.position.set(x, y, 0);
-    box(w, h, w, color, 0, -h / 2, 0, pivot); g.add(pivot); return pivot;
-  };
-  const legs = [limb(0.22, 0.8, 0x2b2d3a, -0.15, 0.8), limb(0.22, 0.8, 0x2b2d3a, 0.15, 0.8)];
-  box(0.6, 0.7, 0.34, shirt, 0, 1.15, 0, g);
-  const arms = [limb(0.16, 0.65, shirt, -0.39, 1.45), limb(0.16, 0.65, shirt, 0.39, 1.45)];
-  box(0.36, 0.38, 0.34, skin, 0, 1.72, 0, g);
-  box(0.38, 0.12, 0.36, extra.hair || 0x241a16, 0, 1.95, 0, g);
-  box(0.66, 0.13, 0.4, extra.scarf || 0xd8282f, 0, 1.47, 0, g);
-  scene.add(g);
-  return { g, legs, arms, phase: (i * 1.7) % 6 };
-}
-function animate(p, t, walking, cheer) {
-  const s = walking ? Math.sin(t * 7 + p.phase) * 0.55 : 0;
-  p.legs[0].rotation.x = s; p.legs[1].rotation.x = -s;
-  p.arms[0].rotation.x = cheer ? Math.PI - 0.35 : -s;
-  p.arms[1].rotation.x = cheer ? Math.PI - 0.35 : s;
-  p.g.position.y = cheer ? Math.abs(Math.sin(t * Math.PI / BEAT + p.phase * 0.15)) * 0.25 : 0;
-}
-
-const shirts = [0xc1222a, 0xd8282f, 0x1c1a1f, 0xf2f2f2, 0x9e1b22];
-const crowd = [];
-for (let i = 0; i < 70; i++) {
-  const col = i % 7, row = Math.floor(i / 7);
-  const p = person(shirts[(i * 3) % 5], i);
-  p.ox = (col - 3) * 1.55 + Math.sin(i * 12.9) * 0.45;
-  p.oz = row * 1.7 + Math.cos(i * 7.3) * 0.5;
-  if (i === 24 || i === 45) { p.ox += 0.8; }
-  crowd.push(p);
-  if (i % 9 === 4) {                                     // דגלים
-    box(0.07, 2.4, 0.07, 0xdddddd, 0.4, 2.2, 0, p.g);
-    const flag = box(1.3, 0.8, 0.04, i % 18 === 4 ? 0xd8282f : 0xffffff, 1.05, 3, 0, p.g);
-    p.flag = flag;
-  }
-}
-const banner = label("אש המדבר", "#c1222a", 7); scene.add(banner);
-
-const sasson = person(0x1c1a1f, 1, { hair: 0x999999 }); sasson.g.scale.setScalar(1.18);
-const nir = person(0xf2f2f2, 2, { scarf: 0x1c1a1f });
-const drummer = person(0xd8282f, 3);
-box(0.9, 0.6, 0.6, 0xeeeeee, 0, 1.05, -0.55, drummer.g);
-const player = person(0x2457c5, 0);
-const marker = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 4), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
-marker.rotation.x = Math.PI; scene.add(marker);
-
-const flagItem = new THREE.Group();                      // הדגל שמחכה לך
-box(0.08, 2.6, 0.08, 0xdddddd, 0, 1.3, 0, flagItem);
-box(1.4, 0.9, 0.05, 0xd8282f, 0.75, 2.1, 0, flagItem);
-flagItem.position.set(4, 0, -3); scene.add(flagItem);
-
-/* ---------- מצב המשחק ---------- */
-const keys = {};
-let S;
-function reset(name) {
-  S = { name, stage: "meet", t: 0, front: -8, mood: 25, respect: 10, hit: -1, cheer: 0, talk: 0, nirDone: false, warned: 0 };
-  player.g.position.set(1, 0, 6);
-  sasson.g.position.set(0, 0, -9);
-  nir.g.position.set(-5.5, 0, -75);
-  say("ששון \"הדוב\"", `${name}? פעם ראשונה? תרים את הדגל ההוא ואז בוא אליי.`);
-}
-function say(who, text, secs = 5) {
-  const b = document.createElement("b"); b.textContent = who + ": ";
-  $("talk").replaceChildren(b, text); $("talk").hidden = false; S.talk = secs;
-}
-const near = (a, b, d = 2.2) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) < d;
-
-function act() {
-  const me = player.g;
-  if (S.stage === "meet") {
-    if (flagItem.parent === scene && near(me, flagItem, 2.5)) {
-      player.g.add(flagItem); flagItem.position.set(0.45, 0.6, 0);
-      S.respect += 5; say("ששון \"הדוב\"", "יפה. הדגל לא נוגע ברצפה. עכשיו בוא אליי.");
-    } else if (near(me, sasson.g, 3)) {
-      if (flagItem.parent === scene) say("ששון \"הדוב\"", "קודם הדגל. אמרתי.");
-      else { S.stage = "march"; S.respect += 10; say("ששון \"הדוב\"", "יוצאים! תישאר עם כולם, וכשהתוף דופק — אתה שר!"); }
-    }
-  } else if (S.stage === "march" && !S.nirDone && near(me, nir.g, 3)) {
-    S.nirDone = true; S.respect += 20; S.mood += 10;
-    say("ניר", "אחי, נתפסה לי הרגל ואף אחד לא שם לב. באת בשבילי? אני זוכר את זה.");
-  }
-}
-function sing() {
-  if (S.stage !== "march") return;
-  const off = Math.min(S.t % BEAT, BEAT - (S.t % BEAT)), n = Math.round(S.t / BEAT);
-  if (n === S.hit) return;
-  S.hit = n;
-  if (off < 0.14) { S.mood += 5; S.respect += 1; S.cheer = 1.6; roar(0.18); }
-  else S.mood -= 3;
-}
-
-function step(dt) {
-  S.t += dt;
-  const me = player.g.position;
-  const dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  const dz = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
-  if (S.stage !== "done") {
-    const len = Math.hypot(dx, dz) || 1;
-    me.x = Math.max(-10, Math.min(10, me.x + dx / len * 6 * dt));
-    me.z = Math.max(END, Math.min(14, me.z + dz / len * 6 * dt));
-    if (dx || dz) player.g.rotation.y = Math.atan2(-dx, -dz);
-  }
-  const marching = S.stage === "march";
-  if (marching) {
-    S.front -= 2.1 * dt;
-    S.mood -= 1.4 * dt;
-    const behind = me.z - (S.front + 17), ahead = S.front - 4 - me.z;
-    const gettingNir = !S.nirDone && Math.abs(me.z - nir.g.position.z) < 12;
-    S.warned -= dt;
-    if (!gettingNir && S.warned <= 0 && (behind > 6 || ahead > 6)) {
-      S.warned = 6; S.respect -= 5;
-      if (behind > 6) say("ששון \"הדוב\"", `${S.name}! אתה נשאר מאחור!`, 3);
-      else say("שוטר", "היי, לאן אתה רץ לבד? תחזור לצעדה.", 3);
-    }
-    if (!S.nirDone && !S.sawNir && S.front < nir.g.position.z + 12) {
-      S.sawNir = true; say("המתופף", "תסתכל בצד שמאל, ניר יושב על המדרכה. מישהו ילך אליו?", 6);
-    }
-    if (S.front <= END + 4) {
-      S.stage = "done"; S.cheer = 99; roar(0.3);
-      say("ששון \"הדוב\"", `הגענו. ${S.respect >= 45 ? "היית אריה היום." : S.respect >= 25 ? "לא רע לפעם ראשונה." : "יש לך עוד הרבה ללמוד."} עכשיו מסתדרים לבידוק. (סוף שלב הצעדה)`, 1e9);
-    }
-  }
-  S.mood = Math.max(0, Math.min(100, S.mood));
-  S.respect = Math.max(0, Math.min(100, S.respect));
-  S.cheer -= dt;
-  const cheer = S.cheer > 0;
-
-  for (const p of crowd) {
-    p.g.position.x = p.ox; p.g.position.z = S.front + p.oz + 3;
-    const close = Math.hypot(p.ox - me.x, p.g.position.z - me.z);
-    if (close < 1) {                                     // אנשים זזים לך מהדרך
-      p.g.position.x += (p.ox - me.x) / (close || 1) * (1 - close);
-      p.g.position.z += (p.g.position.z - me.z) / (close || 1) * (1 - close);
-    }
-    animate(p, S.t, marching, cheer);
-    if (p.flag) p.flag.rotation.y = Math.sin(S.t * 3 + p.phase) * 0.4;
-  }
-  if (marching || S.stage === "done") sasson.g.position.set(0, 0, S.front);
-  animate(sasson, S.t, marching, cheer);
-  drummer.g.position.set(3.5, 0, S.front + 1);
-  animate(drummer, S.t, marching, false);
-  drummer.arms[0].rotation.x = drummer.arms[1].rotation.x = 1.1 + Math.max(0, Math.cos(S.t * 2 * Math.PI / BEAT)) * 0.5;
-  animate(nir, S.t, S.nirDone && marching, S.nirDone && cheer);
-  if (S.nirDone) nir.g.position.set(-6, 0, S.front + 9);
-  animate(player, S.t, dx || dz, cheer && marching);
-  banner.position.set(0, 3.1 + Math.sin(S.t * 3) * 0.08, S.front + 1.8);
-
-  const target = S.stage === "meet" ? (flagItem.parent === scene ? flagItem : sasson.g) : (S.sawNir && !S.nirDone ? nir.g : null);
-  marker.visible = !!target;
-  if (target) marker.position.set(target.position.x, 3.6 + Math.sin(S.t * 5) * 0.2, target.position.z);
-
-  camera.position.set(me.x * 0.6, 7.2, me.z + 8);
-  camera.lookAt(me.x * 0.8, 1, me.z - 4);
-
-  if (S.talk > 0 && (S.talk -= dt) <= 0) $("talk").hidden = true;
-  $("mood").style.width = S.mood + "%";
-  $("respect").style.width = S.respect + "%";
-  $("goal").textContent = S.stage === "meet" ? (flagItem.parent === scene ? "🎯 לך לדגל ולחץ E" : "🎯 לך לששון ולחץ E")
-    : S.stage === "march" ? `🎯 צועדים למגרש: ${Math.max(0, Math.round(S.front - END))} מטר` : "🏟️ הגעתם למגרש";
-  const pulse = (S.t % BEAT) / BEAT;
-  $("ring").style.transform = `scale(${1.8 - pulse * 0.8})`;
-  $("ring").hidden = $("beat").hidden = !marching;
-}
-
-/* ---------- קול ---------- */
-let audio, nextDrum = 0;
-function roar(vol) {
-  if (!audio) return;
-  const len = audio.sampleRate * 1.2, buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
-  const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
-  src.buffer = buf; f.type = "bandpass"; f.frequency.value = 800; g.gain.value = vol;
-  src.connect(f).connect(g).connect(audio.destination); src.start();
-}
-function drum() {
-  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
-  o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.2);
-  g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.3);
-}
-
-/* ---------- שליטה ---------- */
-const MAP = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
-let running = false;
-addEventListener("keydown", e => {
-  if (!running) return;
-  if (MAP[e.code]) keys[MAP[e.code]] = true;
-  if (e.code === "Space" && !e.repeat) sing();
-  if (e.code === "KeyE" && !e.repeat) act();
-  if (MAP[e.code] || e.code === "Space") e.preventDefault();
+/* ---------- מי צועד ---------- */
+Object.assign(CAST, {
+  cop: { name: "קצין המשטרה", base: pickBase(6, 3, 5), look: { plain: true, colors: ["#1b2436", "#1b2436"], pants: "#161c2b", shoes: "#101010", height: "גבוה", build: "רחב" }, shape: { nose: 1.1, jaw: 1.08, head: 1.02 } },
+  shlomi: { name: "שלומי מהקיוסק", base: pickBase(2, 1), look: { plain: true, hairColor: "אפור", build: "רחב", pants: "#6b6e76", colors: ["#5d6d58"] }, shape: { nose: 1.2, jaw: 1.06, head: 1 } },
+  rival: { name: "אוהד של היריבה", base: pickBase(1, 0), look: { plain: true, colors: ["#5a6472"], hairColor: "חום", pants: "#1d2a4a" }, shape: { nose: 1.02, jaw: 1, head: 1 } },
+  itay: { name: "איתי", base: pickBase(7, 4), look: { design: "הקלאסית", scarf: main, hairColor: "חום", height: "נמוך", build: "רזה" }, shape: { nose: 0.95, jaw: 0.94, head: 1 } }
 });
-addEventListener("keyup", e => { if (MAP[e.code]) keys[MAP[e.code]] = false; });
-addEventListener("blur", () => Object.keys(keys).forEach(k => keys[k] = false));
-for (const b of document.querySelectorAll(".pad")) {
-  b.onpointerdown = () => keys[b.dataset.k] = true;
-  b.onpointerup = b.onpointerleave = b.onpointercancel = () => keys[b.dataset.k] = false;
-}
-$("act").onpointerdown = () => running && act();
-$("beat").onpointerdown = () => running && sing();
+const SLOTS = { sasson: [0.2, -2.6], omer: [1.7, 2.6], nir: [-1.6, 6.4], avi: [2.6, 8.2], dudu: [-2.7, 4.2] };
 
-$("go").onclick = () => {
-  reset($("name").value.trim() || "חדש");
-  $("cover").hidden = true; running = true;
-  document.activeElement.blur();
-  audio = new AudioContext();
+/* ---------- אירועים: בכל צעדה נבחרים אחרים ---------- */
+const EVENTS = {
+  nir: { cast: ["nir"], async run() {
+    const a = people.nir; a.slot = null; notice(people.omer, "ניר נשאר מאחור. מישהו חוזר אליו?");
+    if (!await meet(a, "ניר נתקע מאחור. חזור אליו", 34)) { add("respect", -5); a.slot = SLOTS.nir; return notice(a, "הסתדרתי לבד. לא נורא. כבר רגיל."); }
+    await chat(a, async () => {
+      await say(a, choose_(["השרוך. תמיד השרוך, ותמיד באמצע הצעדה.", "נתפסה לי הרגל. אף אחד לא שם לב, רק אתה.", "נפל לי הטלפון מתחת לרכב. תחזיק לי רגע את הצעיף."]));
+      const c = await ask(["אני מחכה איתך.", "קום, רצים אליהם!"]);
+      await say(a, c ? "רצים? אחרי הפלאפל שאכלתי? יאללה, רצים." : "אח שלי. אני זוכר דברים כאלה."); add("loyalty", c ? 6 : 10); add("respect", c ? 8 : 4);
+    }); a.slot = SLOTS.nir;
+  } },
+  avi: { cast: ["avi"], async run() {
+    const a = people.avi; notice(a, "רגע, רגע. הרגליים שלי כבר לא בנות עשרים.");
+    if (!await meet(a, "אבי מתעייף. לך לידו", 30)) return add("loyalty", -5);
+    await chat(a, async () => {
+      await say(a, hero?.bar?.avi ? "אתה שוב. בדיוק כמו אבא שלך, תמיד מופיע כשצריך." : "אתה הבן של… כן. אותו מבט. הוא הלך ברחוב הזה מאות פעמים.");
+      const c = await ask(["תישען עליי, נלך לאט.", "ספר לי על המשחק הכי טוב שהייתם בו."]);
+      await say(a, c ? choose_(["דקה תשעים, גשם, והוא זרק את המטרייה למגרש. לא היתה לנו מטרייה בדרך הביתה.", "הפסדנו שלוש אפס. ושרנו עד חצות. זה היה הכי טוב."]) : "לאט זה טוב. לאט שומעים את השירים.");
+      add("loyalty", 10); add("respect", 4); if (!c) { wish = 0.7; setTimeout(() => { wish = 1; }, 9000); }
+    });
+  } },
+  police: { cast: ["cop"], async run() {
+    const a = people.cop, z = front - 15; a.root.position.set(0, 0, z); a.yaw = a.root.rotation.y = 0; a.root.visible = true;
+    officers.forEach((p, i) => { p.hidden = false; p.x = [-3, -2, -1, 1, 2, 3][i]; p.z = z - 0.7 - (i % 2) * 0.4; p.yaw = 0; });
+    notice(people.sasson, "משטרה מלפנים. אף אחד לא רץ, אף אחד לא מקלל."); await until(() => front < z + 5.5); going = false;
+    await meet(a, "ששון שולח אותך לדבר עם הקצין", 60);
+    await chat(a, async () => {
+      if (hero?.bar?.leaked) { await say(a, "ידענו שתבואו מכאן. מישהו מכם אוהב לדבר עם זרים."); add("heat", 5); }
+      await say(a, S.flare ? "ראיתי עשן אדום לפני רגע. של מי האבוקה?" : choose_(["ערב טוב. מי אחראי פה?", "כמה אתם? נראה לי יותר ממה שאמרו לי.", "הרחוב הזה פתוח לתנועה עוד עשר דקות. מה התוכנית?"]));
+      const c = await ask(["ערב טוב. שרים, צועדים ונכנסים בשקט.", "מה הבעיה? מותר ללכת ברחוב."]);
+      if (c === 0) { await say(a, "ככה אני אוהב. ישר לשער, ובלי עצירות."); add("heat", -10); add("respect", 6); }
+      else { await say(a, "מותר. ומותר לי גם לבדוק. שתי דקות, כולם עומדים."); add("heat", 14); add("respect", 3); add("mood", -10); await wait(1200); await say(people.sasson, "אמרתי בשקט. לא נורא. פעם הבאה תנשום לפני שאתה עונה."); }
+    });
+    officers.forEach((p, i) => { p.tx = i < 3 ? -5.6 - (i % 2) * 0.6 : 5.6 + (i % 2) * 0.6; }); a.goTo(-5.2, z - 1.6, Math.PI / 2); await wait(1500); going = true;
+  } },
+  flare: { cast: ["dudu"], async run() {
+    const a = people.dudu; if (!await meet(a, "דודו מסמן לך. גש אליו", 28)) return;
+    await chat(a, async () => {
+      await say(a, "שששש. יש לי אחת מתחת לז'קט. החבר של בן דוד שלי, אל תשאל."); await say(a, stats.heat > 40 ? "שוטרים בכל פינה הלילה. אז מה, מדליקים?" : "הרחוב חשוך, כולם שרים. מדליקים?");
+      if (await ask(["תביא. אני מרים.", "לא הלילה. נשמור אותה ליציע."]) === 0) {
+        await say(a, "זרוע ישרה, גבוה, רחוק מהאנשים. יאללה!"); S.flare = true; me.arm = "flare"; me.keep = 24; burn(out => handBone(me, out), 24); hiss(24); add("mood", 28); add("respect", 9); add("heat", 18); roar(1);
+      } else { await say(a, "אתה יודע מה? צודק. ביציע זה ייראה פי מאה."); add("loyalty", 7); add("respect", 3); if (Math.random() < 0.5) setTimeout(() => { const p = CROWD.find(q => q.fan && !q.job && q.oz > 5); if (p && !finished) { p.job = "flare"; burn(out => handOf(p, 0, out), 18); hiss(18); add("mood", 14); add("heat", 6); notice(a, "זה לא אני! נשבע לך, זה לא אני."); setTimeout(() => { p.job = null; }, 18000); } }, 7000); }
+    });
+  } },
+  kiosk: { cast: ["shlomi"], place: () => KIOSK.side && KIOSK.z < START - 22 && KIOSK.z > END + 24 ? START - 6 - KIOSK.z - 13 : null, async run() {
+    const a = people.shlomi; a.root.position.set(KIOSK.x, 0.14, KIOSK.z); a.y = 0.14; a.yaw = a.root.rotation.y = -KIOSK.side * Math.PI / 2; a.root.visible = true; notice(a, "היי, חבר'ה! בואו רגע!");
+    if (!await meet(a, "שלומי מהקיוסק קורא לך מהמדרכה", 30)) return;
+    await chat(a, async () => {
+      await say(a, choose_(["שלושים שנה אתם עוברים פה. פעם אחת לא קניתם כלום, וזה היה ביום כיפור.", "אני שומע אתכם מהצומת. האישה כבר יודעת, היום סוגרים מאוחר."]));
+      const c = await ask(["שישיית מים לחבר'ה, אפשר?", "בוא איתנו למשחק!"]);
+      await say(a, c ? "ומי ימכור לכם גרעינים בדרך חזרה? לכו, לכו. תביאו ניצחון." : "קח שתיים. על חשבוני. ותגיד לאבי שהוא חייב לי מ־98."); add("respect", 5); add(c ? "mood" : "loyalty", 9);
+    });
+  } },
+  rain: { cast: ["dudu"], when: () => !AIR.wet || Math.random() < 0.6, async run() {
+    rain(1); drip(26); notice(people.sasson, "גשם! התפאורה אצל דודו, שלא תירטב!"); const a = people.dudu;
+    const ok = await meet(a, "רוץ לדודו, הבד של התפאורה נרטב", 24);
+    if (!ok) { add("respect", -4); notice(a, "חצי מהצבע נמרח. נצטרך לתקן אותו ליד השער."); }
+    else await chat(a, async () => { await say(a, "שלושה שבועות ציירנו את זה. שלושה שבועות!"); const c = await ask(["קח את הסווטשירט שלי, נכסה.", "אנשים, מצטופפים סביב הבד!"]); await say(a, c ? "תראה אותם. גג שלם מבני אדם. לא נכנסת טיפה." : "אתה תקפא. אבל הבד יבש. סדר עדיפויות נכון."); add(c ? "mood" : "loyalty", 10); add("respect", 9); });
+    setTimeout(() => rain(0), 9000);
+  } },
+  drum: { cast: ["omer"], async run() {
+    const a = people.omer; S.drum = false; a.arm = null; notice(a, "הרצועה נקרעה! מישהו שישמור על הקצב, מהר!"); goal("התוף שותק. תשמור על הקצב: שמונה מכות עם רווח");
+    const hits = await new Promise(done => { S.count = { left: 8, hits: 0, done }; }); S.count = null; S.drum = true; a.arm = "drum"; add("respect", hits); add("mood", hits >= 5 ? 14 : -8);
+    notice(a, hits >= 7 ? "קשרתי. ותגיד, אתה רוצה את העבודה שלי?" : hits >= 4 ? "קשרתי. החזקת אותנו, תודה." : "קשרתי. בואו נשכח שזה קרה.");
+  } },
+  rival: { cast: ["rival"], async run() {
+    const a = people.rival, side = Math.random() < 0.5 ? -1 : 1; a.root.position.set(side * 5.6, 0.14, front - 14); a.y = 0.14; a.yaw = a.root.rotation.y = -side * Math.PI / 2; a.root.visible = true; await until(() => front < a.z + 4); notice(a, choose_(["כל כך הרבה אנשים, וכדורגל עוד לא ראיתם העונה!", "תגידו, זו צעדה או תור לקופת חולים?", "יפה הדגל! חבל על הקבוצה!"]));
+    if (!await meet(a, "אוהד של היריבה מתגרה ממול. לענות לו?", 16)) { add("loyalty", 3); return free(); }
+    await chat(a, async () => {
+      const c = await ask(["שמרתי לך מקום אצלנו. שתלמד איך שרים.", "דבר חזק יותר, הטבלה שלכם מפריעה לי לשמוע."]);
+      await say(a, c ? "אח… טוב, זה היה יפה. רשמתי. נדבר בתשעים." : "אצלכם? רק אם יש כיסא שלא שבור. בהצלחה, חוץ מהיום."); add("respect", 8); add("mood", 9);
+    });
+  } },
+  banner: { cast: [], async run() {
+    const holder = holders[4], spot = { name: "קצה השלט", height: 1.7, get x() { return holder.x; }, get z() { return holder.z + 0.2; } }; droop = 1; notice(people.sasson, "השלט נופל מצד ימין! מישהו קדימה!");
+    if (!await meet(spot, "רוץ קדימה ותתפוס את קצה השלט", 24, "לתפוס את השלט")) { droop = 0; add("respect", -5); return; }
+    droop = 0; holder.hidden = true; me.arm = "hold"; me.keep = 9; me.slot = [holder.ox, holder.oz]; goal("תחזיק את השלט ישר"); add("respect", 10); add("mood", 8); await wait(9000); me.slot = null; holder.hidden = false; notice(people.sasson, "יפה. אף פעם לא נותנים לשלט לגעת ברצפה.");
+  } },
+  itay: { cast: ["itay"], async run() {
+    const a = people.itay, side = Math.random() < 0.5 ? -1 : 1; a.root.position.set(side * 5.3, 0.14, front - 13); a.y = 0.14; a.yaw = a.root.rotation.y = -side * Math.PI / 2; a.root.visible = true; await until(() => front < a.z + 6);
+    if (!await meet(a, "מישהו עומד לבד על המדרכה, עם צעיף חדש", 26)) return;
+    await chat(a, async () => {
+      await say(a, "היי. זו פעם ראשונה שלי. קניתי צעיף ואני לא מכיר פה אף אחד."); const c = await ask(["עכשיו אתה מכיר אותי. בוא.", "תצטרף מאחור ותקשיב לתוף."]);
+      await say(a, c ? "סבבה. מאחור. התוף. הבנתי." : "ברצינות? וואו. טוב. מה שרים?"); add("loyalty", c ? 4 : 12); add("respect", 4); S.friend = !c;
+    }); a.y = 0; a.slot = S.friend ? [me.x > 0 ? 0.6 : -0.6, 7.6] : [0.4, 11.6];
+  } }
 };
+function pickEvents() {
+  const fresh = mix(Object.keys(EVENTS)).filter(id => !EVENTS[id].when || EVENTS[id].when()), wanted = fresh.filter(id => !past.recent.includes(id)), list = [...wanted, ...fresh.filter(id => past.recent.includes(id))].slice(0, 5);
+  if (hero?.bar?.leaked && past.count === 0 && !list.includes("police")) list[1] = "police";       // מה שסיפרת לזר בבר חוזר אליך
+  return mix(list);
+}
+const asked = new URLSearchParams(location.search).get("events"), PLAN = asked ? asked.split(",").filter(id => EVENTS[id]) : pickEvents();
 
-reset("חדש");
-step(0);
-renderer.render(scene, camera);
-let last = performance.now();
-renderer.setAnimationLoop(now => {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (running) {
-    step(dt);
-    if (S.stage === "march" && S.t >= nextDrum) { drum(); nextDrum = (Math.floor(S.t / BEAT) + 1) * BEAT; }
+/* שירים מקוריים של המשחק */
+const PLACE = CITY[team], SONGS = [
+  { name: "מהרחוב עד השער", lines: ["מהרחוב ועד השער", `כל ${PLACE} יורדת`, "מי שבא איתנו הלילה", "לא חוזר בשקט!"], tune: [0, 0, 3, 5, 5, 3, 0, 0] },
+  { name: "אף אחד לא לבד", lines: ["יד על הלב, יד באוויר", `${PLACE}, זה השיר`, "תוף אחד וקול אחד", "אף אחד לא לבד!"], tune: [0, 3, 5, 7, 5, 3, 2, 0] },
+  { name: "אבא לקח אותי", lines: ["אבא לקח אותי ביד", "ליציע, בגיל שש", "מאז עברו הרבה שנים", "ואני עוד פה, רועש!"], tune: [7, 7, 5, 3, 5, 5, 3, 0] },
+  { name: "מי הולך?", lines: ["מי הולך?  אנחנו!", "לאן הולכים?  הביתה!", "מי שר?  כולם!", "עד מתי?  תמיד!"], tune: [0, 5, 7, 7, 0, 5, 7, 7] },
+  { name: "גשם או שמש", lines: ["גשם או שמש, בית או חוץ", "יש לנו שיר בכל מקום", "גם אם הטבלה הפוכה", "אנחנו באים מחר והיום!"], tune: [5, 5, 3, 0, 3, 5, 3, 0] },
+  { name: "לה לה לה", lines: [`לה לה לה, ${PLACE}!`, "לה לה לה, קדימה!", "לה לה לה, עוד פעם!", `לה לה לה, ${ORG}!`], tune: [0, 2, 3, 0, 5, 3, 2, 0] },
+  { name: "הסבתא מהקומה השלישית", lines: ["סבתא מהקומה השלישית", "צועקת: תרדו לישון!", "אמרנו לה: בואי למטה", "יש לך מקום ראשון!"], tune: [3, 3, 5, 3, 0, 0, 2, 0] }
+];
+const SET = [...mix(SONGS.filter(s => !past.songs.includes(s.name))), ...mix(SONGS.filter(s => past.songs.includes(s.name)))].slice(0, 4); let song = SET[0], songNo = 0, songStart = 0;
+
+/* ---------- טעינה ---------- */
+let holders = [], officers = [], strangers = [];
+const needed = [...new Set(["sasson", "omer", "nir", ...PLAN.flatMap(id => EVENTS[id].cast)])];
+async function loadPeople() {
+  await loadLogo(); const all = [...new Set(others)]; for (const i of [look.character, ...all]) loadBase(i).catch(() => {});
+  const fans = 12, total = needed.length + fans + 4; let done = 0; const tick = () => { $("enter").textContent = `כולם מתאספים… ${Math.min(99, Math.round(++done / total * 100))}%`; };
+  const mine = await makePerson(look.character, makeLayers(4096, 2048)); outfit(mine, look); me = new Actor("me", NAME, mine, 0.4, front + 6.2, Math.PI); me.speed = PACE; tick();
+  for (const id of needed) {
+    const c = CAST[id], p = await makePerson(c.base, makeLayers(2048, 1024)); outfit(p, { ...plainLook, ...c.look }); const a = people[id] = new Actor(id, c.name, p, 0, 0, Math.PI); a.shape = c.shape; a.led = true;
+    if (SLOTS[id]) { a.slot = SLOTS[id]; a.root.position.set(a.slot[0], 0, front + a.slot[1]); a.yaw = a.root.rotation.y = Math.PI; } else { a.root.visible = false; a.root.position.set(0, 0, 60); } tick(); await breath();
   }
-  renderer.render(scene, camera);
+  const designs = Object.keys(DESIGNS).filter(d => d !== look.design), hairs = ["טבעי", "שחור", "חום", "טבעי", "אפור", "שחור", "חום", "ג'ינג'י", "טבעי", "שחור", "חום", "טבעי"], pants = ["#151515", "#1d2a4a", "#6b6e76", "#1d2a4a", "#b9a06c"];
+  for (let i = 0; i < fans; i++) {
+    const list = await dressFlock(all[i % all.length], { ...plainLook, design: designs[(i * 5 + 1) % designs.length], hairColor: hairs[i], ...(i % 4 === 3 ? { plain: true, colors: [["#1c1d21"], ["#39424a"], ["#4a4438"]][i >> 2] } : {}), pants: pants[(i * 3) % 5], shoes: ["#151515", "#f2f2f2", "#6b6e76"][i % 3], skin: ["טבעי", "שזוף", "טבעי", "בהיר", "חום"][i % 5], mask: ["בלי", "בלי", "שחורה", "בלי", "בלי", "בצבעי הקבוצה"][i % 6] }, 6, 1024);
+    for (const p of list) { p.fan = true; p.keen = Math.random(); p.arm = Math.random() < 0.55 ? "pump" : "clap"; p.scarfed = i % 6 !== 2 && i % 6 !== 5 && Math.random() < (i % 4 === 3 ? 1 : 0.5); } tick();
+  }
+  officers = await dressFlock(pickBase(6, 3, 5), { ...plainLook, plain: true, colors: ["#b9c71c", "#1b2436", "#1b2436"], design: "שרוולים", pants: "#161c2b", shoes: "#101010" }, 6, 1024); officers.forEach(p => { p.hidden = true; }); tick();
+  for (const [i, colors] of [["#7d8a99"], ["#8a6f5a"]].entries()) { const l = await dressFlock(all[(i + 3) % all.length], { ...plainLook, plain: true, colors, pants: ["#1d2a4a", "#6b6e76"][i], hairColor: ["חום", "אפור"][i] }, 4, 1024); strangers.push(...l); tick(); }
+  gather(); for (const b of Object.values(bases)) for (const t of [...Object.values((await b).skin), (await b).lashes?.texture]) t?.dispose();
+}
+function gather() {                                      // כל אחד מקבל מקום בצעדה
+  const crowd = mix(CROWD.filter(p => p.fan)), spots = [];
+  for (let r = 0; r < 12; r++) for (let c = 0; c < 7; c++) { const x = (c - 3) * 1.02 + (Math.random() - 0.5) * 0.42, z = 1.5 + r * 1.22 + (Math.random() - 0.5) * 0.5; if (!Object.entries(SLOTS).some(([id, [a, b]]) => people[id] && Math.hypot(a - x, b - z) < 0.75)) spots.push([x, z]); }
+  holders = crowd.splice(0, 5); holders.forEach((p, i) => { p.ox = (i - 2) * 1.35; p.oz = 0.05; p.job = "hold"; });
+  const flags = crowd.slice(0, 7); flags.forEach(p => { p.job = "flag"; p.scarfed = false; }); crowd.forEach((p, i) => { [p.ox, p.oz] = spots[i] || [(Math.random() - 0.5) * 6, 16 + Math.random() * 2]; });
+  for (const p of CROWD.filter(p => p.fan)) { p.x = p.ox; p.z = front + p.oz; p.yaw = Math.PI; }
+  strangers.forEach((p, i) => { const s = i % 2 ? 1 : -1; p.x = s * (6.1 + Math.random() * 0.4); p.z = START - 16 - i * 14 - Math.random() * 6; p.y = 0.14; p.yaw = -s * Math.PI / 2 + Math.random() - 0.5; });
+  FLAGS.push(...flags.map(p => ({ on: () => !p.hidden && p.seen, at: o => handOf(p, 0, o), yaw: () => p.yaw })));
+}
+
+/* ---------- דגלים, צעיפים, השלט והכלים ---------- */
+const wind = { value: 0 };
+function waving(material, force) { material.onBeforeCompile = s => { s.uniforms.uWind = wind; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uWind;").replace("#include <begin_vertex>", `vec3 transformed = position; float w_ = uv.x * ${force}; float o_ = 0.;
+#ifdef USE_INSTANCING
+o_ = instanceMatrix[3].x * 3. + instanceMatrix[3].z;
+#endif
+transformed.z += (sin(uv.x * 7. - uWind * 5. + o_) * .16 + sin(uv.x * 13. - uWind * 8. + uv.y * 4. + o_) * .05) * w_; transformed.y -= uv.x * uv.x * .14 * w_ + sin(uWind * 3. + uv.x * 4. + o_) * .03 * w_;`); }; material.customProgramCacheKey = () => "wind" + force; return material; }
+/* בד מודפס משני הצדדים: הכיתוב והסמל קריאים גם מלפנים וגם מאחור */
+function printed(m) {
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => { before.call(m, s, r); s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", THREE.ShaderChunk.map_fragment.replace(/\bvUv\b/g, "(gl_FrontFacing ? vUv : vec2(1. - vUv.x, vUv.y))")); };
+  m.customProgramCacheKey = () => "printed" + before.toString(); return m;
+}
+const FLAGS = [], art_ = [0, 1].map(k => drawing(1024, 700, () => {})), bannerArt = drawing(2048, 384, () => {});
+const poleMesh = new THREE.InstancedMesh(tube(0.014, 0.018, 2.5, 8), std({ color: 0xa9a59b, roughness: 0.5, metalness: 0.3 }), 10), clothMesh = art_.map(map => new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.02, 18, 8).translate(0.75, 0, 0), printed(waving(std({ map, roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.6 }), "1.")), 6));
+const scarfArt = drawing(64, 256, g => { for (let y = 0; y < 256; y++) { g.fillStyle = Math.floor(y / 32) % 2 ? soft(second, 0.85) : soft(main, 0.85); g.fillRect(0, y, 64, 1); if (y % 4 < 1) { g.fillStyle = "rgba(0,0,0,.2)"; g.fillRect(0, y, 64, 1); } } });
+const scarfMesh = (() => { const ring = new THREE.TorusGeometry(0.082, 0.03, 9, 24), uv = ring.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) * 2); ring.rotateX(Math.PI / 2 + 0.25); return new THREE.InstancedMesh(ring, std({ map: scarfArt, roughness: 1 }), 80); })();
+const feet = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.85, 0.85).rotateX(-Math.PI / 2), SPOT, 110); feet.renderOrder = 1;
+const banner = put(new THREE.PlaneGeometry(6.4, 1.02, 60, 8), printed(std({ map: bannerArt, roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.6 })), 0, 0.8, 0); const flat = banner.geometry.attributes.position.array.slice(); let droop = 0, sag = 0;
+for (const m of [poleMesh, ...clothMesh, scarfMesh, feet, banner]) { m.frustumCulled = false; m.userData.crowd = true; m.castShadow = false; if (m !== banner) scene.add(m); }
+function paintCloth() {
+  const art = badge();
+  art_.forEach((t, k) => { const g = t.image.getContext("2d"), a = soft(k ? second : main, 0.85), b = soft(k ? main : second, 0.85); g.fillStyle = a; g.fillRect(0, 0, 1024, 700); g.fillStyle = b; if (k) { g.fillRect(0, 0, 1024, 90); g.fillRect(0, 610, 1024, 90); } else { g.beginPath(); g.moveTo(0, 700); g.lineTo(0, 560); g.lineTo(1024, 0); g.lineTo(1024, 140); g.fill(); } if (art) g.drawImage(art, 262, 100, 500, 500); dirt(g, 1024, 700, 700); t.needsUpdate = true; });
+  const g = bannerArt.image.getContext("2d"); g.fillStyle = "#16161a"; g.fillRect(0, 0, 2048, 384); g.fillStyle = soft(main, 0.85); g.fillRect(0, 0, 2048, 34); g.fillRect(0, 350, 2048, 34); if (art) for (const x of [60, 1688]) g.drawImage(art, x, 42, 300, 300);
+  g.fillStyle = "#efe9dd"; g.direction = "rtl"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 170px 'Segoe UI Black', Arial"; g.fillText(choose_([`${PLACE} צועדת`, "קול אחד", "תמיד איתכם", "מהרחוב ליציע"]), 1024, 200, 1240); dirt(g, 2048, 384, 1500); bannerArt.needsUpdate = true;
+}
+function snare(actor) { const g = new THREE.Group(); g.position.set(0, 1.0, 0.36); g.rotation.x = -0.22; put(tube(0.23, 0.23, 0.3, 30), std({ color: new THREE.Color(soft(main, 0.7)).convertSRGBToLinear(), roughness: 0.4 }), 0, 0, 0, g); put(tube(0.222, 0.222, 0.012, 30), std({ color: 0xd3c8b2, roughness: 0.8 }), 0, 0.152, 0, g); for (const y of [-0.14, 0.14]) { const h = put(new THREE.TorusGeometry(0.234, 0.012, 8, 32), CHROME, 0, y, 0, g); h.rotation.x = Math.PI / 2; } actor.root.add(g); actor.arm = "drum"; actor.always = "drum"; for (const s of ["R", "L"]) { const hand = actor.person.model.getObjectByName(`Bip01_${s}_Hand`), stick = put(tube(0.007, 0.01, 0.36, 8), WOODEN, 0, 0, 0); (actor.sticks ||= []).push([hand, stick]); } return g; }
+const WOODEN = std({ color: 0xb08a58, roughness: 0.7 }), hornProp = new THREE.Group();
+{ const w = std({ color: 0xc9c6be, roughness: 0.45, side: THREE.DoubleSide }), b = put(new THREE.LatheGeometry([[0.028, 0], [0.034, 0.05], [0.045, 0.11], [0.066, 0.17], [0.1, 0.215], [0.108, 0.222]].map(p => new THREE.Vector2(...p)), 28), w, 0, 0.09, 0.02, hornProp); b.rotation.x = Math.PI / 2; put(tube(0.044, 0.05, 0.1), BLACK, 0, 0.09, -0.03, hornProp).rotation.x = Math.PI / 2; put(box(0.028, 0.11, 0.04), BLACK, 0, 0.02, -0.02, hornProp); }
+const handBone = (a, out) => a.person.model.getObjectByName("Bip01_R_Hand").getWorldPosition(out);
+const pA = new THREE.Vector3(), pB = new THREE.Vector3(), eul = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), q_ = new THREE.Quaternion(), m_ = new THREE.Matrix4();
+function carry(dt) {
+  wind.value += dt; let n = 0; const c = [0, 0];
+  FLAGS.forEach((f, i) => { if (!f.on()) return; f.at(pA); const y = f.yaw(), sway = Math.sin(beatNow() * Math.PI / 2 + i) * 0.16; eul.set(0.16, y, sway, "YXZ"); q_.setFromEuler(eul); pB.set(0, 0.85, 0).applyQuaternion(q_).add(pA); m_.compose(pB, q_, one); poleMesh.setMatrixAt(n++, m_); pB.set(0, 1.56, 0).applyQuaternion(q_).add(pA); eul.set(0, Math.PI / 2 + 0.5 + Math.sin(wind.value * 0.7 + i) * 0.35, sway, "YXZ"); q_.setFromEuler(eul); m_.compose(pB, q_, one); const k = i % 2; clothMesh[k].setMatrixAt(c[k]++, m_); });
+  poleMesh.count = n; clothMesh.forEach((m, k) => { m.count = c[k]; m.instanceMatrix.needsUpdate = true; }); poleMesh.instanceMatrix.needsUpdate = true;
+  let s = 0, f = 0; for (const p of CROWD) { if (p.hidden || !p.seen) continue; q_.setFromAxisAngle(upAxis, p.yaw); m_.compose(pA.set(p.x, (p.y || 0) + 0.012, p.z), q_, one); feet.setMatrixAt(f++, m_); if (p.scarfed) { handOf(p, 2, pA); pA.y += 0.012; m_.compose(pA, q_, one); scarfMesh.setMatrixAt(s++, m_); } }
+  feet.count = f; scarfMesh.count = s; feet.instanceMatrix.needsUpdate = scarfMesh.instanceMatrix.needsUpdate = true;
+  sag += (droop - sag) * Math.min(1, dt * 3); banner.position.set(0, 0.78, front - 0.42); const p = banner.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = flat[i * 3], y = flat[i * 3 + 1], low = (0.51 - y) / 1.02, right = Math.max(0, x / 3.2); p.array[i * 3 + 1] = y - sag * right * right * 0.62 - Math.abs(Math.sin((x + 2.7) / 1.35 * Math.PI)) * 0.045 * (1 - low * 0.5); p.array[i * 3 + 2] = Math.sin(x * 3.1 + wind.value * 3.4) * 0.05 * low + Math.sin(x * 7 - wind.value * 5) * 0.018 * low + low * pace_ * 0.1; } p.needsUpdate = true; if (odd_++ % 3 === 0) banner.geometry.computeVertexNormals();
+  for (const a of [me, ...cast()]) if (a.sticks) for (const [hand, stick] of a.sticks) { hand.getWorldPosition(pA); pB.set(Math.sin(a.root.rotation.y), -0.25, Math.cos(a.root.rotation.y)).normalize(); stick.position.copy(pA).addScaledVector(pB, 0.13); stick.quaternion.setFromUnitVectors(upAxis, pB); }
+  if (role === "מגפון") { hornProp.visible = me.root.visible; handBone(me, hornProp.position); hornProp.position.y -= 0.03; hornProp.rotation.set(0, me.root.rotation.y, 0); }
+}
+let odd_ = 0;
+
+/* ---------- הקצב והשירה ---------- */
+let zero = 0, lastBeat = -1, lastRing = -1, struck = -1, showing = "";
+const beatNow = () => (clockNow() - zero) / BEAT;
+function voices(notes, volume) {                         // מקהלה של גברים, כל אחד קצת אחרת
+  if (!audio || muted) return; notes.forEach(([n, at, len]) => { for (let v = 0; v < 6; v++) { const t = audio.currentTime + at + Math.random() * 0.05, o = audio.createOscillator(), a = audio.createBiquadFilter(), g = audio.createGain(); o.type = "sawtooth"; const f = 130.8 * 2 ** (n / 12) * (v % 3 === 2 ? 0.5 : 1) * (0.984 + Math.random() * 0.032); o.frequency.setValueAtTime(f * 0.96, t); o.frequency.linearRampToValueAtTime(f, t + 0.08); a.type = "bandpass"; a.Q.value = 1.5; a.frequency.value = v % 2 ? 620 : 1050; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(volume * 0.05, t + 0.06); g.gain.setValueAtTime(volume * 0.05, t + len * 0.7); g.gain.linearRampToValueAtTime(0, t + len); o.connect(a).connect(g).connect(master); o.start(t); o.stop(t + len + 0.03); } });
+}
+function noiseBurst(freq, q, volume, length, type = "bandpass", rise = 0.2) { if (!audio) return; const t = audio.currentTime, s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = noise; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(volume, t + rise); g.gain.setValueAtTime(volume, t + Math.max(rise, length * 0.6)); g.gain.linearRampToValueAtTime(0, t + length); s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 3); s.stop(t + length + 0.05); }
+const roar = k => { noiseBurst(620, 0.8, 0.2 * k, 2.6); noiseBurst(1250, 1.1, 0.1 * k, 2.2); }, hiss = s => noiseBurst(4200, 0.5, 0.05, s, "highpass", 0.6), drip = s => noiseBurst(2600, 0.4, 0.035, s, "bandpass", 2);
+function streetSounds() { for (const [f, v] of [[210, 0.03], [640, 0.014]]) { const s = audio.createBufferSource(), b = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = noise; s.loop = true; b.type = "bandpass"; b.frequency.value = f; g.gain.value = v; s.connect(b).connect(g).connect(master); s.start(); } }
+const singing = () => mode !== "cover" && !finished;
+function music(dt) {
+  if (!singing()) return; const b = beatNow(), n = Math.floor(b);
+  if (n > lastBeat) {
+    if (n - lastBeat < 3 || lastBeat < 0) {
+      const k = n % 8, talk = mode === "talk" ? 0.3 : 1; if (S.drum) { thud((k % 4 === 0 ? 0.75 : 0.45) * talk); if (k === 6 || k === 3) thud(0.35 * talk, BEAT / 2); } if (k % 2) noiseBurst(1700, 0.9, 0.05 * talk * (0.3 + stats.mood / 100), 0.09, "bandpass", 0.004);
+      const step = n - songStart; if (step >= 64) nextSong(n); else if (step >= 0 && step % 8 === 0) voices(song.tune.map((v, i) => [v, i * BEAT, BEAT * 0.94]), (0.25 + stats.mood / 110) * talk);
+    } lastBeat = n;
+  }
+  const line = song.lines[Math.floor(Math.max(0, b - songStart) / 8) % 4], quiet = mode === "talk"; if (line !== showing) { showing = line; $("songLine").textContent = line; $("songName").textContent = `♪ ${song.name}`; } $("song").hidden = quiet; $("drum").hidden = quiet;
+  const r = Math.round(b / 2), left = r * 2 - b, ring = $("ring").querySelector("i"), show = left >= 0 ? left : left + 2; ring.style.transform = `scale(${1 + show * 0.5})`; ring.style.opacity = 1 - show * 0.35;
+  const over = Math.floor((b - 0.42) / 2); if (over > lastRing) { if (struck < over && lastRing >= 0) missed(); lastRing = over; }
+  add("mood", -dt * 0.55);
+}
+function nextSong(n) { songStart = n; song = SET[++songNo % SET.length]; if (role === "מגפון" && mode === "walk") offerSong(); }
+function offerSong() { const list = SET.filter(s => s !== song).slice(0, 2); notice({ name: "המגפון אצלך" }, "איזה שיר עכשיו?", 7); $("answers").replaceChildren(...list.map(s => { const b = document.createElement("button"); b.type = "button"; b.textContent = s.name; b.onclick = () => { song = s; songStart = Math.ceil(beatNow()); add("mood", 8); add("respect", 1); $("answers").replaceChildren(); $("talk").hidden = true; b.blur(); }; return b; })); }
+function tellRing(text) { $("ringText").textContent = text; clearTimeout(tellRing.t); tellRing.t = setTimeout(() => { $("ringText").textContent = { "תוף": "תופף!", "דגל": "הנף!", "מגפון": "קרא!" }[role]; }, 650); }
+function sing() {
+  const b = beatNow(), r = Math.round(b / 2), off = Math.abs(b - r * 2) * BEAT; if (r <= struck) return; struck = r;
+  if (off < 0.17) { S.hits++; S.row = (S.row || 0) + 1; add("mood", 3.4); if (S.hits % 8 === 0) add("respect", 1); tellRing(S.row > 3 ? `${S.row} ברצף!` : "יפה!"); if (role === "תוף") thud(0.8); if (S.row % 8 === 0) roar(0.5); if (!me.keep) { me.arm = role === "תוף" ? "drum" : role === "מגפון" ? "horn" : "flag"; me.keep = 0; me.pumped = 1.3; } count(true); }
+  else { S.row = 0; add("mood", -1.5); tellRing(b > r * 2 ? "מאוחר" : "מוקדם"); count(false); }
+}
+const missed = () => { S.row = 0; count(false); };
+function count(ok) { const c = S.count; if (!c) return; c.left--; if (ok) c.hits++; goal(`התוף שותק. שמור על הקצב: ${c.hits} מתוך ${8 - c.left}`); if (c.left <= 0) { S.count = null; c.done(c.hits); } }
+
+/* ---------- שיחות תוך כדי צעדה ---------- */
+let noticeT = 0;
+function notice(who, text, seconds = 5.5) { if (mode === "talk") return; const b = document.createElement("b"), s = document.createElement("span"); b.textContent = who.name; s.textContent = text; $("line").replaceChildren(b, s); $("answers").replaceChildren(); $("talk").hidden = false; noticeT = seconds; babble(who); }
+const until = async test => { while (!test() && !finished) await wait(120); };
+let meeting_ = null;
+function meet(thing, text, seconds, action) { goal(text, thing); wish = 0.55; return new Promise(done => { meeting_ = { thing, action, left: seconds, done: ok => { meeting_ = null; wish = 1; goalTarget = null; if (!ok) free(); done(ok); } }; }); }
+async function chat(a, script) {
+  const was = going; going = false; mode = "talk"; noticeT = 0; keys.clear(); me.path = []; a.busy = true; a.lookAt(me.x, me.z); me.lookAt(a.x, a.z); a.face = me; me.face = a; focus = a; await script(a);
+  $("talk").hidden = true; a.face = me.face = focus = null; a.busy = false; mode = "walk"; going = was; free();
+}
+function interact() { if (meeting_ && Math.hypot(meeting_.thing.x - me.x, meeting_.thing.z - me.z) < 2.1) { meeting_.done(true); return true; } return false; }
+
+/* ---------- שליטה: הולכים לבד עם כולם, והמקלדת רק מתקנת ---------- */
+const keys = new Set(), MOVE = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r" };
+let camYaw = Math.PI, camPitch = 0.3, drag = null;
+addEventListener("keydown", e => {
+  if (MOVE[e.code]) { keys.add(MOVE[e.code]); if (mode === "walk") e.preventDefault(); }
+  if (e.code === "Space" || e.code === "KeyE" || e.code === "Enter") { if (mode === "cover" || document.activeElement?.closest("#answers")) return; e.preventDefault(); if (!e.repeat) press(); }
 });
+function press() { if (advance) advance(); else if (mode === "walk" && !interact()) sing(); }
+addEventListener("keyup", e => keys.delete(MOVE[e.code])); addEventListener("blur", () => keys.clear());
+$("line").onclick = () => advance?.(); $("ring").onpointerdown = e => { e.preventDefault(); if (mode === "walk") sing(); }; $("prompt").onclick = () => { interact(); $("prompt").blur(); };
+stage.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, far: 0 }; });
+addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6) { camYaw -= dx * 0.006; camPitch = Math.max(0.02, Math.min(0.8, camPitch + dy * 0.004)); drag.rest = 2; } });
+const ray = new THREE.Raycaster(), ground = new THREE.Plane(UP, 0); let walkTo = null, looked = 0;
+addEventListener("pointerup", e => {
+  const click = drag && drag.far <= 6; if (drag && !click) looked = 2.5; drag = null; if (!click) return; if (advance) return advance(); if (mode !== "walk") return;
+  ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, camera); const p = ray.ray.intersectPlane(ground, new THREE.Vector3());
+  if (p) { const t = meeting_?.thing; walkTo = t && Math.hypot(p.x - t.x, p.z - t.z) < 2.5 ? { thing: t } : { x: Math.max(-6.6, Math.min(6.6, p.x)), dz: p.z - front }; }
+});
+const blocked = (x, z) => Math.abs(x) > WALK - 0.4 || z > START + 14 || z < END - 1 || PARKED.some(([px, pz]) => Math.abs(x - px) < 1.12 && Math.abs(z - pz) < 2.4);
+function walk(dt) {
+  const f = (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0), s = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0); let vx = 0, vz = 0; looked = Math.max(0, looked - dt);
+  if (me.slot) { vx = (me.slot[0] - me.x) * 3; vz = -pace_ * PACE + (front + me.slot[1] - me.z) * 3; }
+  else if (f || s) {
+    walkTo = null; if (!drag) camYaw -= s * (f < 0 ? -1 : 1) * 1.35 * dt;                // המסך מסתובב עם הדמות
+    const a = camYaw + Math.atan2(-s * 0.75, f), v = f < 0 ? 1.7 : 2.7; vx = Math.sin(a) * v; vz = Math.cos(a) * v;
+  } else if (walkTo) { const x = walkTo.thing ? walkTo.thing.x : walkTo.x, z = walkTo.thing ? walkTo.thing.z : front + walkTo.dz, d = Math.hypot(x - me.x, z - me.z), stop = walkTo.thing ? 1.4 : 0.15; if (d < stop) { if (walkTo.thing) interact(); walkTo = null; } else { const v = Math.min(2.7, d * 3 + pace_); vx = (x - me.x) / d * v; vz = (z - me.z) / d * v; } }
+  else { vz = -pace_ * PACE; if (me.z < front + 1) vz *= 0.5; }                           // צועד לבד עם כולם
+  if (!drag && !looked && !s && !(f < 0)) { let want = Math.PI; if (goalTarget && f) want = camYaw; let t = want - camYaw; t = Math.atan2(Math.sin(t), Math.cos(t)); camYaw += t * Math.min(1, dt * (f ? 0.5 : 1.1)); }
+  const v = Math.hypot(vx, vz); me.moving = v > 0.15; me.speed = Math.max(0.6, v); if (me.moving) me.yaw = Math.atan2(vx, vz);
+  if (Math.abs(vz) > 0.3 && blocked(me.x, me.z + vz * dt) && Math.abs(me.x) > 2) vx = -Math.sign(me.x) * 1.9;   // עוקף רכב חונה
+  if (!blocked(me.x + vx * dt, me.z)) me.root.position.x += vx * dt; if (!blocked(me.x, me.z + vz * dt)) me.root.position.z += vz * dt;
+  const back = me.z - front; if (!meeting_ && going) { if (back > 22) { me.root.position.z -= dt * 1.2; if (S.told <= 0) { S.told = 9; notice(people.sasson, `${NAME}, אתה נשאר מאחור! תתקרב!`); add("loyalty", -2); } } if (back < -6 && S.told <= 0) { S.told = 9; notice(people.sasson, "לא רצים קדימה. הולכים יחד."); } } S.told -= dt;
+}
+
+/* ---------- כולם זזים ---------- */
+function march(dt) {
+  pace_ += ((going ? wish : 0) - pace_) * Math.min(1, dt * 1.8); front -= pace_ * PACE * dt; const b = beatNow(), share = 0.18 + stats.mood / 118, still = pace_ < 0.12, line = Math.floor(Math.max(0, b - songStart) / 8);
+  for (const p of CROWD) {
+    if (p.hidden) continue;
+    if (!p.fan) { if (p.tx !== undefined && Math.abs(p.tx - p.x) > 0.06) { p.x += Math.sign(p.tx - p.x) * dt * 1.3; p.yaw = Math.sign(p.tx - p.x) * Math.PI / 2; p.y = Math.abs(p.x) > ROAD + 0.05 ? 0.14 : 0; act_(p, "walk"); } else { act_(p, "idle"); if (p.tx !== undefined) p.yaw = -Math.sign(p.x) * Math.PI / 2; } continue; }
+    let tx = p.ox + Math.sin(b * 0.09 + p.phase * 20) * 0.12, tz = front + p.oz + Math.sin(b * 0.07 + p.phase * 31) * 0.15; const ox = p.x, oz = p.z;
+    for (const a of near_) { const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz); if (d < 0.72 && p.job !== "hold") { const k = (0.72 - d) / (d || 0.1); tx += (dx || 0.1) * k; tz += dz * k; } }   // מפנים מקום
+    const k = Math.min(1, dt * 3.2); p.x += (tx - p.x) * k; p.z += (tz - p.z) * k - pace_ * PACE * dt * (1 - k); const vx = (p.x - ox) / dt, turn = finished ? Math.PI : Math.PI + Math.max(-0.45, Math.min(0.45, -vx * 0.45)); p.yaw += (turn - p.yaw) * Math.min(1, dt * 4); p.speed = Math.max(0.35, pace_);
+    let want = p.job || (finished || (p.keen < share && (line + (p.phase * 10 | 0)) % 4 !== 3) ? (line % 2 && p.keen > 0.3 ? "clap" : p.arm) : "walk"); if (still) want = want === "walk" ? "idle" : want + "Stand"; act_(p, want);
+  }
+  for (const a of cast()) {
+    if (!a.root.visible) continue; if (a.slot && !a.busy) { const tx = a.slot[0], tz = front + a.slot[1], dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), v = Math.min(2.6, d * 1.6 + pace_ * PACE); a.path = []; if (d > 0.04 || pace_ > 0.1) { const s = Math.min(1, v * dt / (d || 1)); a.root.position.x += dx * s; a.root.position.z += dz * s; } a.moving = pace_ > 0.12 || d > 0.5; a.speed = Math.max(0.7, d > 0.6 ? v : pace_ * PACE); a.yaw = d > 0.6 ? Math.atan2(dx, dz) : Math.PI; a.root.position.y = 0; }
+    else { a.moving = a.path.length > 0; a.root.position.y = Math.abs(a.x) > ROAD + 0.05 ? 0.14 : 0; }
+  }
+}
+let near_ = [];
+
+/* ---------- מצלמה ---------- */
+const eye = new THREE.Vector3(4, 2.6, START - 12), aim = new THREE.Vector3(0, 1.4, START), wantEye = new THREE.Vector3(), wantAim = new THREE.Vector3(); let drift = 0;
+function film(dt) {
+  drift += dt; let soft_ = 8;
+  if (mode === "cover" && !finished) { wantEye.set(Math.sin(drift * 0.11) * 2.4 + 0.6, 1.75 + Math.sin(drift * 0.17) * 0.2, front - 7.2); wantAim.set(0, 1.35, front + 2); soft_ = 1.5; }
+  else if (shot) { wantEye.set(...shot.from); wantAim.set(...shot.to); wantEye.x += Math.sin(drift * 0.5) * 0.2; soft_ = 1.3; }
+  else if (focus) { const dx = focus.x - me.x, dz = focus.z - me.z, d = Math.hypot(dx, dz) || 1; wantEye.set(me.x - dx / d * 0.55 + dz / d * 0.5, 1.72 + me.root.position.y, me.z - dz / d * 0.55 - dx / d * 0.5); wantAim.set(focus.x, 1.55 + focus.root.position.y, focus.z); soft_ = 5; }
+  else { const c = Math.cos(camPitch), dist = 3.3; wantAim.set(me.x - Math.cos(camYaw) * 0.3, 1.5, me.z + Math.sin(camYaw) * 0.3); wantEye.set(wantAim.x - Math.sin(camYaw) * dist * c, 1.5 + Math.sin(camPitch) * dist, wantAim.z - Math.cos(camYaw) * dist * c); wantEye.x = Math.max(-WALK + 0.35, Math.min(WALK - 0.35, wantEye.x)); }
+  const k = 1 - Math.exp(-dt * soft_); eye.lerp(wantEye, k); aim.lerp(wantAim, k); camera.position.copy(eye); camera.lookAt(aim); camera.updateMatrixWorld();
+}
+
+/* ---------- מהלך הצעדה ---------- */
+async function story() {
+  const gap = (START - 6 - END - 34) / Math.max(1, PLAN.length); let list = PLAN.map((id, i) => ({ id, at: 11 + i * gap })); const k = list.find(e => e.id === "kiosk"); if (k) { const at = EVENTS.kiosk.place(); if (at === null || at < 5) list = list.filter(e => e !== k); else { k.at = at; list.sort((a, b) => a.at - b.at); } }
+  await wait(900); notice(people.sasson, past.count ? choose_([`${NAME}, שוב כאן. יפה. ${role} אצלך, וקדימה.`, "רחוב אחר, אותם אנשים. יוצאים!", `הנה ${NAME}. עכשיו אפשר לצאת.`]) : `${NAME}, ה${role} אצלך. תישאר עם כולם, ושיר חזק. יוצאים!`); await wait(1800); going = true; whistle(); free(); if (BIG) bigNight();
+  for (const e of list) { await until(() => START - 6 - front > e.at); if (finished) return; const have = EVENTS[e.id].cast.every(c => people[c]); if (have) { S.done.push(e.id); await EVENTS[e.id].run(); await wait(2500); if (!goalTarget) free(); } }
+  await until(() => front < END + 14); goal("השער ממש מולכם. עוד קצת!"); await until(() => front < END + 5); arrive();
+}
+/* לפני משחק גדול: אבוקות ועשן בצבעי הקבוצה, אחת אחרי השנייה */
+function storm(seconds) {
+  const list = mix(CROWD.filter(p => p.fan && !p.job && p.oz < 13)).slice(0, 10), smoke = [soft(main, 0.9), soft(second === "#151515" ? main : second, 0.9)]; roar(1.3);
+  list.forEach((p, i) => setTimeout(() => { if (mode === "cover") return; p.job = "flare"; p.scarfed = false; const fire = i % 10 < 6, left = seconds - i * 0.3; burn(out => handOf(p, 0, out), left, fire ? null : smoke[i % 5 === 1 ? 1 : 0]); if (i % 3 === 0) hiss(left); setTimeout(() => { p.job = null; }, left * 1000); }, i * 420 + Math.random() * 250));
+  add("mood", 25); add("heat", 9);
+}
+async function bigNight() { await until(() => START - 6 - front > 34); if (finished) return; notice(people.sasson, match === "derby" ? "זה דרבי, חבר'ה. עכשיו! שיראו אותנו מהצד השני של העיר!" : "חיכינו לזה שנים. עכשיו! תדליקו את הרחוב!"); await wait(900); storm(32); await wait(4200); if (mode === "walk" && !shot && !finished) { const mine = shot = { from: [3.4, 2.5, front - 14], to: [0, 2.3, front + 3] }; await wait(6000); if (shot === mine) shot = null; } }   // רגע אחד מלפנים, כדי לראות את כל הרחוב בוער
+async function arrive() {
+  going = false; finished = true; mode = "scene"; $("drum").hidden = $("song").hidden = $("goal").hidden = $("talk").hidden = $("prompt").hidden = true; me.arm = role === "דגל" ? "flag" : role === "תוף" ? "drum" : "pump"; me.moving = false; me.yaw = Math.PI; people.sasson.slot = null; people.sasson.lookAt(0, front + 5);
+  if (BIG) storm(13);
+  shot = { from: [3.2, 3.4, front - 6.5], to: [0, 1.3, front + 5] }; roar(1.4); for (let i = 0; i < 24; i++) thud(i % 4 === 3 ? 0.5 : 0.9, i * BEAT); voices([...song.tune, ...song.tune].map((v, i) => [v, i * BEAT, BEAT * 0.94]), 1.1);
+  for (const t of ["הגענו!", song.lines[2], song.lines[3]]) { $("chant").textContent = t; await wait(2700); } $("chant").textContent = "";
+  shot = { from: [0.6, 2.3, front + 11], to: [0, 4.4, END - 7] }; await wait(3200); finish();
+}
+function finish() {
+  mode = "cover"; const { mood, ...keep } = stats;
+  if (hero) try { localStorage.setItem(KEY, JSON.stringify({ ...hero, stats: keep, marches: { count: past.count + 1, big: BIG, recent: [...S.done, ...past.recent].slice(0, 5), songs: SET.map(s => s.name).slice(0, 3), friend: S.friend || past.friend || false } })); } catch { /* לא נשמר */ }
+  $("coverTitle").textContent = "הגעתם לשער"; $("coverText").textContent = `${mood > 70 ? "כל הרחוב שמע אתכם." : mood > 40 ? "צעדה טובה. ביציע יהיה חזק יותר." : "היה שקט מדי. ששון שם לב."} שרת על הקצב ${S.hits} פעמים.`;
+  $("coverHelp").textContent = `הצעדה הבאה תהיה אחרת: רחוב אחר, שעה אחרת ואירועים אחרים. השלב הבא בסיפור, מחוץ לאצטדיון, עוד לא נבנה.`;
+  $("enter").textContent = "עוד צעדה"; $("enter").onclick = () => location.reload(); $("meters").hidden = true; $("cover").hidden = false;
+}
+
+/* ---------- הכול יחד ---------- */
+const clock = new THREE.Clock(); let ready = false;
+function frame(dt) {
+  if (!ready) { renderer.render(scene, camera); return; }
+  const b = beatNow(); if (mode === "walk") walk(dt); else if (!me.path.length) me.moving = false;
+  if (me.keep > 0) { me.keep -= dt; if (me.keep <= 0) { me.keep = 0; me.arm = me.always || null; } } else if (me.pumped > 0) { me.pumped -= dt; if (me.pumped <= 0) me.arm = me.always || null; }
+  near_ = [me, ...cast().filter(a => a.root.visible)]; const crowdFrom = near_; if (mode === "walk") near_ = [...near_, ...[1, 1.9, 2.8].map(d => ({ x: me.x - Math.sin(camYaw) * d, z: me.z - Math.cos(camYaw) * d }))]; march(dt); near_ = crowdFrom;   // משאירים פתח מאחוריך, כדי שתמיד תראה את עצמך me.root.position.y += ((Math.abs(me.x) > ROAD + 0.05 ? 0.14 : 0) - me.root.position.y) * Math.min(1, dt * 12);
+  for (const a of near_) { a.beat = b; a.update(dt); } film(dt); moveCrowd(dt, b); carry(dt); liveStreet(dt, mode === "cover" || shot ? camera.position.z : me.z); liveFlares(dt); music(dt);
+  if (meeting_) { if (mode === "walk") meeting_.left -= dt; const close = Math.hypot(meeting_.thing.x - me.x, meeting_.thing.z - me.z) < 2.1; $("prompt").hidden = !close || mode !== "walk"; if (close) $("prompt").textContent = meeting_.action || `לדבר עם ${meeting_.thing.name}`; if (meeting_.left <= 0) meeting_.done(false); } else $("prompt").hidden = true;
+  if (noticeT > 0) { noticeT -= dt; if (noticeT <= 0 && mode !== "talk") { $("talk").hidden = true; $("answers").replaceChildren(); } }
+  for (const a of cast()) if (a.root.visible) label(a, a.name, 2.02 + a.root.position.y, goalTarget === a); if (goalTarget && !(goalTarget instanceof Actor)) label(goalTarget, goalTarget.name, goalTarget.height, true); else for (const [t, el] of tags) if (!(t instanceof Actor)) el.hidden = true;
+  if (going) $("far").textContent = `מה עכשיו · ${Math.max(0, Math.round(front - END - 5))} מטר לשער`;
+  if (odd_ % 2) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+}
+renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+renderer.setAnimationLoop(() => { const dt = clock.getDelta(); if (ready) pace(dt); frame(Math.max(0.001, Math.min(0.05, dt))); });
+$("sound").onclick = () => { muted = !muted; $("sound").textContent = muted ? "קול: כבוי" : "קול: פועל"; $("sound").setAttribute("aria-pressed", !muted); setVolume(); };
+$("coverText").textContent = `${BIG ? MATCHES[match] + ". " : ""}${AIR.name}. כל ${ORG} ברחוב, ו${PLACE} שומעת.`;
+(async () => {
+  try {
+    await Promise.all([loadPeople(), streetReady]); paintCloth(); snare(people.omer); if (role === "תוף") snare(me); else if (role === "מגפון") scene.add(hornProp); else { me.always = me.arm = "flag"; FLAGS.push({ on: () => me.root.visible && me.arm === "flag", at: o => handBone(me, o), yaw: () => me.root.rotation.y }); }
+    zero = clockNow(); ready = true; settle = 60; tellRing("שיר!"); $("enter").disabled = false; $("enter").textContent = "יוצאים לצעדה"; $("enter").focus();
+    $("enter").onclick = () => { startSound(streetSounds); zero = clockNow(); lastBeat = lastRing = struck = -1; songStart = 4; $("cover").hidden = true; for (const id of ["goal", "meters", "sound", "drum", "song"]) $(id).hidden = false; $("drumInfo").textContent = "רווח, על הקצב"; showStats(); mode = "walk"; goal("תתכוננו, יוצאים"); $("enter").blur(); story(); };
+  } catch (e) { console.error(e); $("enter").textContent = "הצעדה לא נטענה. צריך חיבור לאינטרנט, ולפתוח דרך האפליקציה"; }
+})();
 </script>
 </body>
 </html>
