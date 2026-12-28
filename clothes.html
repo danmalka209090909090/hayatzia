@@ -230,7 +230,9 @@ function emblem(kind, size = 1024) {
   g.strokeText("★ ULTRAS ★", 512, 950); g.fillText("★ ULTRAS ★", 512, 950);
 
   g.globalCompositeOperation = "destination-out";        // נקודות שחיקה, כמו הדפס על בד
-  for (let i = 0; i < 2600; i++) { g.globalAlpha = 0.55; g.fillRect((i * 487.3) % 1024, (i * 251.9 + i * i * 0.37) % 1024, 2 + i % 3, 2 + i % 2); }
+  g.beginPath();
+  for (let i = 0; i < 2600; i++) g.rect((i * 487.3) % 1024, (i * 251.9 + i * i * 0.37) % 1024, 2 + i % 3, 2 + i % 2);
+  g.globalAlpha = 0.55; g.fill();
   g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
   return c;
 }
@@ -253,31 +255,48 @@ const DESIGNS = {
 };
 if (!DESIGNS[look.design]) look.design = "הקלאסית";
 const pictures = [];                                     // תמונות קטנות שמתעדכנות כשהסמל משתנה
-function pictureButton(b, label, draw) {
+function pictureButton(b, label, draw, depends) {        // depends: מה משנה את התמונה, שם הארגון או הסמל שנבחר
   b.className = "pic";
   const c = document.createElement("canvas"); c.width = 156; c.height = 156;
-  pictures.push(() => { const g = c.getContext("2d"); g.clearRect(0, 0, 156, 156); draw(g); });
+  let last = null;
+  pictures.push(() => {
+    const key = depends === "name" ? look.print : badge() ? badgeKey : ""; if (key === last) return; last = key;
+    const g = c.getContext("2d"); g.clearRect(0, 0, 156, 156); draw(g); });
   b.append(c, label);
 }
-function shirtPicture(g, name) {
-  const { colors, at } = DESIGNS[name];
-  g.save();
-  g.beginPath();
-  [[55, 14], [78, 22], [101, 14], [130, 26], [152, 74], [126, 86], [116, 62], [116, 148], [40, 148], [40, 62], [30, 86], [4, 74], [26, 26]].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-  g.closePath(); g.clip();
-  for (let y = 0; y < 156; y += 2) for (let x = 0; x < 156; x += 2) {
-    const arm = x < 40 || x > 116;
-    g.fillStyle = colors[at((x - 78) / 190, (70 - y) / 190, arm)]; g.fillRect(x, y, 2, 2);
+const plainShirts = {};
+function plainShirt(name) {                              // הבד של החולצה מצויר פעם אחת בלבד
+  if (plainShirts[name]) return plainShirts[name];
+  const { colors, at } = DESIGNS[name], paint = colors.map(rgb), c = document.createElement("canvas"); c.width = c.height = 156;
+  const g = c.getContext("2d", { willReadFrequently: true }), image = g.createImageData(156, 156);
+  for (let y = 0, i = 0; y < 156; y++) for (let x = 0; x < 156; x++, i += 4) {
+    image.data.set(paint[at((x - 78) / 190, (70 - y) / 190, x < 40 || x > 116)], i); image.data[i + 3] = 255;
   }
-  g.restore();
-  const art = badge(); if (art) g.drawImage(art, 48, 40, 60, 60);
+  g.putImageData(image, 0, 0);
+  g.globalCompositeOperation = "destination-in"; g.beginPath();
+  [[55, 14], [78, 22], [101, 14], [130, 26], [152, 74], [126, 86], [116, 62], [116, 148], [40, 148], [40, 62], [30, 86], [4, 74], [26, 26]].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  g.closePath(); g.fill();
+  return plainShirts[name] = c;
 }
-let badgeArt = null, badgeKey = "";
+function shirtPicture(g, name) {
+  g.drawImage(plainShirt(name), 0, 0);
+  if (badge()) g.drawImage(badgeSmall, 48, 40, 60, 60);
+}
+let badgeArt = null, badgeKey = "", badgeSmall = null;
+function shrink(picture) {
+  const c = document.createElement("canvas"); c.width = c.height = 120;
+  const g = c.getContext("2d"), k = 120 / Math.max(picture.width, picture.height); g.imageSmoothingQuality = "high";
+  g.drawImage(picture, (120 - picture.width * k) / 2, (120 - picture.height * k) / 2, picture.width * k, picture.height * k);
+  return c;
+}
 function badge() {                                       // הסמל שנבחר, מצויר פעם אחת
-  if (logo) return logo;
+  if (logo) {
+    if (badgeKey !== look.logo) { badgeSmall = shrink(logo); badgeKey = look.logo; }
+    return logo;
+  }
   if (!EMBLEMS[look.emblem]) return null;
   const key = look.emblem + "|" + look.print;
-  if (key !== badgeKey) { badgeArt = emblem(look.emblem, 2048); badgeKey = key; }
+  if (key !== badgeKey) { badgeArt = emblem(look.emblem, 2048); badgeKey = key; badgeSmall = shrink(badgeArt); }
   return badgeArt;
 }
 function refreshPictures() { pictures.forEach(f => f()); }
@@ -299,8 +318,8 @@ function refreshPictures() { pictures.forEach(f => f()); }
   mark(); $("options").append(h, row, input);
 }
 group("הסמל של הארגון", "emblem", [...Object.keys(EMBLEMS), "בלי"], (b, v) => v === "בלי" ? textButton(b, v)
-  : pictureButton(b, v, g => g.drawImage(emblem(v), 0, 0, 156, 156)));
-group("חולצה", "design", Object.keys(DESIGNS), (b, v) => pictureButton(b, v, g => shirtPicture(g, v)));
+  : pictureButton(b, v, g => g.drawImage(emblem(v, 312), 0, 0, 156, 156), "name"));
+group("חולצה", "design", Object.keys(DESIGNS), (b, v) => pictureButton(b, v, g => shirtPicture(g, v), "badge"));
 group("מסכה", "mask", ["בלי", "שחורה", "בצבעי הקבוצה", "גרב"], textButton);
 group("צעיף", "scarf", ["בלי", main, second, "#151515"], (b, v) => v === "בלי" ? textButton(b, v) : colorButton(b, v));
 group("כובע", "cap", ["בלי", main, second, "#151515"], (b, v) => v === "בלי" ? textButton(b, v) : colorButton(b, v));
@@ -816,6 +835,34 @@ function play(name) {
 }
 document.querySelectorAll("#moves button[data-a]").forEach(b => b.onclick = () => play(b.dataset.a));
 
+function prepare({ tris, index, long, open, knitted, height, body, face, strands }) {
+  const { weight, around } = hairMap(face), hair = new Uint8Array(SIZE * SIZE * 2);
+  for (let n = 0; n < weight.length; n++) { hair[n * 2] = weight[n] * 255; hair[n * 2 + 1] = around[n]; }
+  let sum = 0, count = 0;                                // בהירות ממוצעת של שכבת השיער
+  if (strands) for (let i = 0; i < strands.length; i += 28) if (strands[i + 3] > 100) { sum += strands[i] + strands[i + 1] + strands[i + 2]; count++; }
+  const map = index ? regionMap(tris) : measured(body);
+  const neckline = knitted ? regionMap(tris.filter(t => t.region === SHIRT && !t.arm && t.p.every(v => v[1] > height * 0.76 && Math.abs(v[0]) < 0.1))) : null;
+  const at = bodyMap(tris, height * 0.735, open);        // בחור 3: ז'קט פתוח, בלי סמל מקדימה
+  if (index) for (let n = 0; n < map.length; n++) if (map[n] === SHOES && at[n * 4 + 1] / 1e4 + height * 0.735 > 0.09) map[n] = PANTS;   // שולי המכנסיים
+  const light = index ? refine(body, map, long, neckline) : lightness(body, map);
+  const mask = new Uint8Array(SIZE * SIZE * 4);          // ערוץ לכל בגד
+  for (let n = 0; n < map.length; n++) if (map[n] >= SHIRT && map[n] <= SHOES) mask[n * 4 + map[n] - 1] = 255;
+  return { hair, strandLight: sum / 3 / (count || 1), at, light, mask };
+}
+const workerCode = `const SIZE = ${SIZE}, SHIRT = 1, PANTS = 2, SHOES = 3, WAIST = 4, HAND = 5, ARM = 1, FRONT = 2, BACK = 4;
+const chroma = ${chroma}; const smooth = ${smooth};
+${[regionMap, bodyMap, measured, lightness, average, blurred, hairMap, refine, prepare].join("\n")}
+onmessage = e => { const out = prepare(e.data); postMessage(out, [out.hair.buffer, out.at.buffer, out.mask.buffer]); };`;
+const workerUrl = URL.createObjectURL(new Blob([workerCode], { type: "text/javascript" }));
+function prepareAside(input) {
+  return new Promise((done, fail) => {
+    const worker = new Worker(workerUrl);
+    worker.onmessage = e => { worker.terminate(); done(e.data); };
+    worker.onerror = e => { worker.terminate(); fail(new Error(e.message)); };
+    worker.postMessage(input);
+  });
+}
+
 const clips = {};                                        // התנועות משותפות לכל הדמויות, טוענים פעם אחת
 const motion = file => clips[file] || (clips[file] = fbx.loadAsync(DIR + file).then(f => f.animations[0], e => { delete clips[file]; throw e; }));
 const breath = () => new Promise(done => setTimeout(done));   // נותן למסך להמשיך לזוז בין שלבי הטעינה
@@ -838,16 +885,6 @@ async function build(index) {
   model.scale.multiplyScalar(height / size.y);
   const tris = triangles(model);
   await breath();
-  const { weight, around } = hairMap(face.image.data), hairInfo = new Uint8Array(SIZE * SIZE * 2);
-  for (let n = 0; n < weight.length; n++) { hairInfo[n * 2] = weight[n] * 255; hairInfo[n * 2 + 1] = around[n]; }
-  await breath();
-  if (lashes) {
-    let sum = 0, count = 0; const a = hair.image.data;
-    for (let i = 0; i < a.length; i += 28) if (a[i + 3] > 100) { sum += a[i] + a[i + 1] + a[i + 2]; count++; }
-    lashes.around = sum / 3 / (count || 1);
-    lashes.messy = folder === "Male_Adult_02";           // אצלו הקווצות הנפרדות נראו כמו פסים, בלעדיהן השיער חלק
-    lashes.material = new THREE.MeshStandardMaterial({ map: strandLayer.texture, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
-  }
   const long = folder === "Male_Adult_02" || folder === "Male_Adult_05";   // שרוולים ארוכים
   if (index) for (const t of tris) {
     if (long && t.region === HAND) {                     // סוף השרוול זז עם כף היד, אבל הוא בד
@@ -859,15 +896,13 @@ async function build(index) {
     }
     if (folder === "Male_Adult_05" && t.region === PANTS && Math.min(...t.p.map(v => v[1])) > height * 0.475) t.region = WAIST;   // הז'קט יורד מתחת למותן
   }
-  const map = index ? regionMap(tris) : measured(original);
-  const neckline = regionMap(tris.filter(t => t.region === SHIRT && !t.arm && t.p.every(v => v[1] > height * 0.76 && Math.abs(v[0]) < 0.1)));
-  await breath();
-  const onBody = bodyMap(tris, height * 0.735, folder === "Male_Adult_05");   // בחור 3: ז'קט פתוח, בלי סמל מקדימה
-  await breath();
-  if (index) for (let n = 0; n < map.length; n++) if (map[n] === SHOES && onBody[n * 4 + 1] / 1e4 + height * 0.735 > 0.09) map[n] = PANTS;   // שולי המכנסיים
-  const light = index ? refine(original, map, long, folder === "Male_Adult_02" ? neckline : null) : lightness(original, map);
-  const mask = new Uint8Array(SIZE * SIZE * 4);          // ערוץ לכל בגד
-  for (let n = 0; n < map.length; n++) if (map[n] >= SHIRT && map[n] <= SHOES) mask[n * 4 + map[n] - 1] = 255;
+  const { hair: hairInfo, strandLight, at: onBody, light, mask } = await prepareAside({ tris, index, long, open: folder === "Male_Adult_05",
+    knitted: folder === "Male_Adult_02", height, body: original, face: face.image.data, strands: hair && hair.image.data });
+  if (lashes) {
+    lashes.around = strandLight;
+    lashes.messy = folder === "Male_Adult_02";           // אצלו הקווצות הנפרדות נראו כמו פסים, בלעדיהן השיער חלק
+    lashes.material = new THREE.MeshStandardMaterial({ map: strandLayer.texture, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
+  }
   const at = rawTexture(onBody, THREE.RGBAIntegerFormat, THREE.ShortType);
   at.internalFormat = "RGBA16I"; at.minFilter = at.magFilter = THREE.NearestFilter;
   const skin = { body: rawTexture(original), mask: rawTexture(mask), at, head: rawTexture(face.image.data), hair: rawTexture(hairInfo, THREE.RGFormat) };
