@@ -155,10 +155,10 @@ const SCRIPTS = {
     if (!flags.drum) return say(a, "…");
     await say(a, "אחי, אתה מהם, נכון? שמעתי שמחר אתם באים בגדול.");
     await say(a, "איפה נפגשים לפני הצעדה? באיזו שעה? אני רוצה להצטרף.");
-    const c = await ask(["ומי אתה בכלל?", "חמש, ליד השער הצפוני."]);
+    const c = await ask(["ומי אתה בכלל?", `חמש, ליד ${gateOf(team)}.`]);
     flags.stranger = true;
     if (c === 0) { add("loyalty", 20); add("respect", 5); await say(a, "סתם, אוהד. לא חשוב. תשכח ששאלתי."); }
-    else { flags.leaked = true; add("heat", 25); add("loyalty", -10); await say(a, "חמש. השער הצפוני. תודה, אחי. עזרת לי מאוד."); }
+    else { flags.leaked = true; add("heat", 25); add("loyalty", -10); await say(a, `חמש. ${gateOf(team)}. תודה, אחי. עזרת לי מאוד.`); }
     a.goTo(-4.2, 4.0).then(() => { a.root.visible = false; a.gone = true; });
     setTimeout(meeting, 1800); goal("ששון קורא לכולם", people.sasson);
   },
