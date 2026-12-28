@@ -83,7 +83,7 @@ function group(title, key, values, paintButton, where = "options") {
 }
 const colorButton = (b, v) => { b.className = "color"; b.style.background = v; b.setAttribute("aria-label", "צבע " + v); };
 const textButton = (b, v) => b.textContent = v;
-group("הדמות", "character", [0, 1, 2, 3], (b, v) => b.textContent = "בחור " + (v + 1));
+group("הדמות", "character", CHARACTERS.map((c, i) => i), (b, v) => b.textContent = "בחור " + (v + 1));
 group("צבע עור", "skin", Object.keys(SKIN), textButton);
 group("צבע שיער", "hairColor", Object.keys(HAIR), textButton);
 const pictures = [];                                     // תמונות קטנות שמתעדכנות כשהסמל משתנה
@@ -247,7 +247,7 @@ let preloading = false;
 async function preload() {
   if (preloading) return;
   preloading = true;
-  for (let i = 0; i < CHARACTERS.length; i++) if (!loaded[i]) {
+  for (let i = 0; i < 4; i++) if (!loaded[i]) {
     await new Promise(done => setTimeout(done, 300));
     try { await (loaded[i] || (loaded[i] = build(i))); } catch (e) { console.error(e); delete loaded[i]; }
   }

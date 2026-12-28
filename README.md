@@ -31,5 +31,5 @@ python -m http.server 8765 --bind 127.0.0.1
 ## קרדיטים
 
 - דמויות ותנועות: Microsoft Rocketbox, רישיון MIT (`assets/rocketbox/LICENSE.md`)
-- תמונות האצטדיון: Poly Haven, רישיון CC0
+- תמונות האצטדיון, הרהיטים והחומרים של הבר: Poly Haven, רישיון CC0
 - תלת־ממד: three.js, רישיון MIT

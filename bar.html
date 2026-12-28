@@ -18,6 +18,7 @@
   #meters { position:fixed; top:14px; left:14px; width:150px; background:rgba(12,10,14,.8); padding:9px 12px; border-radius:10px; font-size:13px; }
   .bar { height:7px; background:#3a3541; border-radius:4px; margin:3px 0 7px; overflow:hidden; }
   .bar i { display:block; height:100%; width:0; transition:width .6s; border-radius:4px; }
+  #lens { position:fixed; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(4,2,2,.62) 118%); }
   #tags { position:fixed; inset:0; pointer-events:none; }
   .tag { position:absolute; left:0; top:0; white-space:nowrap; font-size:14px; font-weight:700; text-shadow:0 1px 4px #000, 0 0 2px #000; }
   .tag.goal::after { content:"▼"; display:block; text-align:center; color:var(--glow); font-size:17px; animation:bob .9s infinite alternate; }
@@ -42,6 +43,7 @@
 </head>
 <body>
 <div id="stage"></div>
+<div id="lens"></div>
 <div id="tags"></div>
 <div id="goal" hidden><b>מה עכשיו</b><span id="goalText"></span></div>
 <div id="meters" hidden>
@@ -69,6 +71,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/FBXLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/TGALoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="character.js"></script>
 <script src="bar-room.js"></script>
 <script>
@@ -83,7 +86,7 @@ class Actor {
   constructor(id, name, person, x, z, yaw) {
     Object.assign(this, { id, name, person, yaw, home: [x, z, yaw], path: [], speed: 1.35, talking: 0, act: "", blink: Math.random() * 4, nod: Math.random() * 9, watch: true, face: null });
     this.root = new THREE.Group(); this.root.add(person.model); this.root.position.set(x, 0, z); this.root.rotation.y = yaw;
-    scene.add(this.root); person.model.visible = true;
+    scene.add(this.root); person.model.visible = true; under(0, 0, 0.72, 0.6, this.root, 0.008);
     const bone = n => person.model.getObjectByName("Bip01_" + n);
     this.head = bone("Head"); this.jaw = bone("MJaw"); this.lids = [bone("LEyeBlinkTop"), bone("REyeBlinkTop")]; this.nose = bone("MNose");
     this.pick = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.85, 8), new THREE.MeshBasicMaterial()); this.pick.position.y = 0.92; this.pick.visible = false; this.pick.userData.actor = this; this.root.add(this.pick);
@@ -129,19 +132,19 @@ class Actor {
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(), JAW = 0.16;
 
 /* כולם בנויים מהדמויות המציאותיות, אבל אף אחד לא מקבל את הדמות שהשחקן בחר */
-const others = [0, 1, 2, 3].filter(i => i !== look.character);
+const others = CHARACTERS.map((c, i) => i).filter(i => i !== look.character);
 const pickBase = (...wish) => wish.find(i => others.includes(i));
 const plainLook = { pants: "#1d2a4a", shoes: "#151515", skin: "טבעי", hairColor: "טבעי", height: "רגיל", build: "רגיל", glasses: "בלי", scarf: "בלי", cap: "בלי", mask: "בלי", design: "הקלאסית" };
 const light = second === "#151515" ? "#6b6e76" : second;
 const CAST = {
-  sasson: { name: "ששון \"הדוב\"", at: [0.2, -2.05, 0], base: pickBase(2, 3), look: { build: "רחב", height: "גבוה", design: "הקלאסית", pants: "#151515", shoes: "#6b6e76", scarf: main, hairColor: "אפור" }, shape: { nose: 1.12, jaw: 1.08, head: 1.04 } },
-  nir: { name: "ניר", at: [-3.0, 3.05, 2.6], base: pickBase(0, 1), look: { build: "רזה", design: "חצי חצי", shoes: light, hairColor: "ג'ינג'י" }, shape: { nose: 0.95, jaw: 0.95, head: 0.99 } },
-  avi: { name: "אבי", at: [-4.9, 0.35, 0.9], base: look.character === 2 ? 1 : pickBase(3, 1), look: { build: "רחב", skin: "חום", hairColor: "אפור", design: "הקבוצתית", glasses: "ראייה", height: "נמוך" }, shape: { nose: 1.2, jaw: 1.05, head: 1.01 } },
-  omer: { name: "עומר", at: [4.3, 0.95, -2.2], base: pickBase(3, 1, 0), look: { skin: "שזוף", hairColor: "שחור", design: "הסוואה", mask: "בצבעי הקבוצה" }, shape: { nose: 1, jaw: 0.96, head: 1 } },
-  stranger: { name: "הזר", at: [-3.35, -2.1, 2.5], base: pickBase(0, 3), look: { plain: true, hairColor: "חום", glasses: "שמש", mask: "שחורה", pants: "#6b6e76" }, shape: { nose: 1.08, jaw: 1, head: 1 } },
-  moti: { name: "מוטי הברמן", at: [1.9, -3.95, 0], base: pickBase(0, 1), look: { plain: true, skin: "שזוף", hairColor: "שחור", build: "רחב" }, shape: { nose: 1.16, jaw: 1.1, head: 1.02 } },
-  dudu: { name: "דודו", at: [3.0, 3.0, 2.9], base: pickBase(2, 0), look: { skin: "שזוף", hairColor: "שחור", design: "פס חזה", mask: "בצבעי הקבוצה", height: "נמוך" }, shape: { nose: 0.96, jaw: 0.94, head: 0.98 } },
-  roi: { name: "רועי", at: [3.75, 2.35, -1.5], base: pickBase(0, 3), look: { skin: "כהה", hairColor: "שחור", design: "אלכסון", mask: "שחורה", height: "גבוה", pants: "#151515" }, shape: { nose: 1.1, jaw: 1.03, head: 1 } }
+  sasson: { name: "ששון \"הדוב\"", at: [0.2, -2.05, 0], base: pickBase(2, 5), look: { build: "רחב", height: "גבוה", design: "הקלאסית", pants: "#151515", shoes: "#6b6e76", scarf: main, hairColor: "אפור" }, shape: { nose: 1.12, jaw: 1.08, head: 1.04 } },
+  nir: { name: "ניר", at: [-3.0, 3.05, 2.6], base: pickBase(0, 4), look: { build: "רזה", design: "חצי חצי", shoes: light, hairColor: "ג'ינג'י" }, shape: { nose: 0.95, jaw: 0.95, head: 0.99 } },
+  avi: { name: "אבי", at: [-4.9, 0.35, 0.9], base: pickBase(5, 1), look: { build: "רחב", hairColor: "אפור", design: "הקבוצתית", glasses: "ראייה", height: "נמוך" }, shape: { nose: 1.2, jaw: 1.05, head: 1.01 } },
+  omer: { name: "עומר", at: [4.3, 0.95, -2.2], base: pickBase(6, 1), look: { design: "הסוואה" }, shape: { nose: 1, jaw: 0.96, head: 1 } },
+  stranger: { name: "הזר", at: [-3.35, -2.1, 2.5], base: pickBase(7, 1), look: { plain: true, glasses: "שמש", pants: "#6b6e76" }, shape: { nose: 1.08, jaw: 1, head: 1 } },
+  moti: { name: "מוטי הברמן", at: [1.9, -3.95, 0], base: pickBase(3, 1), look: { plain: true, skin: "שזוף", hairColor: "שחור", build: "רחב" }, shape: { nose: 1.16, jaw: 1.1, head: 1.02 } },
+  dudu: { name: "דודו", at: [3.0, 3.0, 2.9], base: pickBase(4, 1), look: { hairColor: "שחור", skin: "שזוף", design: "פס חזה", height: "נמוך" }, shape: { nose: 0.96, jaw: 0.94, head: 0.98 } },
+  roi: { name: "רועי", at: [3.75, 2.35, -1.5], base: pickBase(1, 0), look: { skin: "שזוף", hairColor: "שחור", design: "אלכסון", glasses: "ראייה", height: "גבוה", pants: "#151515" }, shape: { nose: 1.1, jaw: 1.03, head: 1 } }
 };
 for (const c of Object.values(CAST)) {                   // אף אחד לא לובש בדיוק מה שהשחקן לובש
   if (!c.look.plain && c.look.design === look.design) c.look.design = look.design === "שרוולים" ? "הקלאסית" : "שרוולים";
@@ -151,7 +154,8 @@ let me = null; const people = {};
 const cast = () => Object.values(people);
 
 async function loadPeople() {
-  await loadLogo();
+  await loadLogo(); dressRoom();
+  for (const c of Object.values(CAST)) loadBase(c.base).catch(() => {});       // כולם נטענים במקביל
   const total = Object.keys(CAST).length + 1; let done = 0;
   const tick = () => { $("enter").textContent = `נכנסים לבר… ${Math.round(++done / total * 100)}%`; };
   const mine = await makePerson(look.character, makeLayers(4096, 2048));
@@ -503,7 +507,7 @@ renderer.setAnimationLoop(() => { const dt = clock.getDelta(); if (ready) pace(d
 $("sound").onclick = () => { muted = !muted; $("sound").textContent = muted ? "קול: כבוי" : "קול: פועל"; $("sound").setAttribute("aria-pressed", !muted); setVolume(); };
 (async () => {
   try {
-    await loadPeople(); lightFromRoom();
+    await Promise.all([loadPeople(), roomReady]); lightFromRoom();
     ready = true; settle = 60; $("enter").disabled = false; $("enter").textContent = "נכנסים"; $("enter").focus();
     $("enter").onclick = () => {
       startSound(); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = false; showStats();
