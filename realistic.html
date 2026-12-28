@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>היציע — ניסיון דמות</title>
+<style>
+  body { margin:0; overflow:hidden; background:#0b0a0c; color:#fff; font-family:"Segoe UI",Arial,sans-serif; }
+  canvas { display:block; }
+  #ui { position:fixed; bottom:18px; left:0; right:0; display:flex; gap:10px; justify-content:center; }
+  button { padding:12px 22px; font:700 16px "Segoe UI",sans-serif; color:#fff; background:#17141a; border:2px solid #444; border-radius:10px; cursor:pointer; }
+  button.on { background:#c1222a; border-color:#c1222a; }
+  #status { position:fixed; top:12px; right:12px; background:rgba(12,10,14,.75); padding:8px 14px; border-radius:10px; }
+</style>
+</head>
+<body>
+<div id="status">טוען את הדמות…</div>
+<div id="ui">
+  <button data-a="walk">הליכה</button>
+  <button data-a="cheer">עידוד</button>
+  <button data-a="idle">עמידה</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.7.4/umd/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/curves/NURBSUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/curves/NURBSCurve.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/TGALoader.js"></script>
+<script>
+"use strict";
+const DIR = "assets/rocketbox/";
+const status = document.getElementById("status");
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbfd4e6);
+scene.fog = new THREE.Fog(0xbfd4e6, 12, 45);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x8a7560, 0.7));
+const sun = new THREE.DirectionalLight(0xffe0b8, 1.3);
+sun.position.set(4, 7, 5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
+scene.add(sun);
+
+/* רחוב: אספלט עם גרגרים */
+function asphalt() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#56555a"; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++) {
+    const v = 55 + Math.random() * 70;
+    g.fillStyle = `rgb(${v},${v},${v + 4})`;
+    g.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(30, 30); t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+const roadTex = asphalt();
+const road = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.95 }));
+road.rotation.x = -Math.PI / 2; road.receiveShadow = true; scene.add(road);
+
+/* ---------- הדמות ---------- */
+const manager = new THREE.LoadingManager();
+const blank = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+// את התמונות אנחנו מחברים לדמות בעצמנו, ולכן ההפניות שבתוך הקובץ מוחלפות בתמונה ריקה
+manager.setURLModifier(url => /\.(tga|png|jpg)$/i.test(url) && !url.startsWith("data:") ? blank : url);
+
+const fbx = new THREE.FBXLoader(manager);
+const tga = new THREE.TGALoader();
+const load = (loader, file) => loader.loadAsync(DIR + file);
+let mixer, actions = {}, current = "walk";
+
+function play(name) {
+  if (actions[name]) {
+    for (const [k, a] of Object.entries(actions)) if (k !== name) a.fadeOut(0.3);
+    actions[name].reset().fadeIn(0.3).play();
+  }
+  current = name;
+  document.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.a === name));
+}
+document.querySelectorAll("button").forEach(b => b.onclick = () => play(b.dataset.a));
+
+(async () => {
+  const [model, walk, cheer, idle, body, head] = await Promise.all([
+    load(fbx, "Male_Adult_01.fbx"), load(fbx, "m_walk_neutral.max.fbx"), load(fbx, "m_cheer_03.max.fbx"),
+    load(fbx, "m_idle_neutral_01.max.fbx"), load(tga, "m002_body_color.tga"), load(tga, "m002_head_color.tga")
+  ]);
+  for (const t of [body, head]) t.encoding = THREE.sRGBEncoding;
+
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.frustumCulled = false;
+    const list = [].concat(o.material).map(m => {
+      const map = /head/i.test(m.name) ? head : /body/i.test(m.name) ? body : null;
+      const out = new THREE.MeshStandardMaterial({ name: m.name, map, roughness: 0.8, visible: !!map });
+      return out;
+    });
+    o.material = Array.isArray(o.material) ? list : list[0];
+  });
+
+  const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+  model.scale.multiplyScalar(1.78 / size.y);             // גובה של אדם
+  scene.add(model);
+
+  mixer = new THREE.AnimationMixer(model);
+  for (const [name, file] of Object.entries({ walk, cheer, idle })) {
+    const clip = file.animations[0];
+    // תנועה של חלק שאין בדמות הייתה מזיזה את כל הדמות, אז מסירים אותה
+    clip.tracks = clip.tracks.filter(t => model.getObjectByName(THREE.PropertyBinding.parseTrackName(t.name).nodeName));
+    // הדמות נשארת במקום, והרחוב זז מתחתיה
+    for (const track of clip.tracks) {
+      if (!/^Bip01\.position$/.test(track.name)) continue;
+      const v = track.values;
+      for (let i = 0; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; }   // x ו־z הם התזוזה קדימה ולצד
+    }
+    actions[name] = mixer.clipAction(clip);
+  }
+  play(current);
+  status.textContent = "דמות ניסיון · גרור עם העכבר כדי לסובב";
+  window.ready = { model, size, names: Object.values(actions).map(a => a.getClip().tracks.length) };
+})().catch(e => { status.textContent = "הטעינה נכשלה: " + e.message; console.error(e); });
+
+let angle = 0.5, drag = null;
+renderer.domElement.addEventListener("pointerdown", e => drag = e.clientX);
+addEventListener("pointerup", () => drag = null);
+addEventListener("pointermove", e => { if (drag !== null) { angle -= (e.clientX - drag) * 0.01; drag = e.clientX; } });
+
+const clock = new THREE.Clock();
+function draw(dt) {
+  if (mixer) mixer.update(dt);
+  if (current === "walk" && mixer) roadTex.offset.y -= dt * 0.65;
+  camera.position.set(Math.sin(angle) * 4.2, 1.5, Math.cos(angle) * 4.2);
+  camera.lookAt(0, 0.95, 0);
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(() => draw(Math.min(0.05, clock.getDelta())));
+</script>
+</body>
+</html>
