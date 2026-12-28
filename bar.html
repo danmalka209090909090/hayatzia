@@ -30,7 +30,7 @@
   <p id="coverText">ערב לפני המשחק. כל הארגון בפנים.</p>
   <p class="help" id="coverHelp">הולכים עם החיצים או WASD, או בלחיצה על המקום שרוצים להגיע אליו.<br>גוררים כדי להסתכל מסביב. כדי לדבר עם מישהו, פשוט לוחצים עליו.</p>
   <button type="button" class="main" id="enter" disabled>טוען…</button>
-  <p><a id="again" href="clothes.html" style="color:#b8afbd">חזרה לבגדים</a></p>
+  <p><a id="again" href="clothes.html" style="color:#b8afbd">חזרה לבגדים</a> · <a href="songs.html" style="color:#b8afbd">השירים של היציע</a></p>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -46,6 +46,8 @@
 <script src="character.js"></script>
 <script src="world.js"></script>
 <script src="people.js"></script>
+<script src="songs.js"></script>
+<script src="sing.js"></script>
 <script src="bar-room.js"></script>
 <script src="story.js"></script>
 <script>
@@ -225,9 +227,8 @@ async function meeting() {
   add("respect", 5); $("talk").hidden = true;
   shot = { from: [3.1, 2.15, 2.6], to: [0, 1.3, -0.6] }; goal("כולם ביחד!", null);
   for (const a of [...cast(), me]) if (!a.gone) { a.face = null; a.person.acts.cheer.timeScale = 0.9 + Math.random() * 0.2; a.play("cheer"); }
-  chantSound();
-  for (const text of ["יחד הולכים!", "יחד נכנסים!", "כל היציע", "קול אחד!"]) { $("chant").textContent = text; await wait(2400); }
-  $("chant").textContent = "";
+  roar(0.7); for (const text of ["יחד הולכים!", "יחד נכנסים!"]) { $("chant").textContent = text; await wait(1500); }
+  await chorus(THEIRS[0], 0, 4);
   finish();
 }
 function finish() {
@@ -383,8 +384,8 @@ if (STORY) { Story.setup(); [$("coverTitle").textContent, $("coverText").textCon
     await Promise.all([loadPeople(), roomReady]); lightFromRoom();
     ready = true; settle = 60; $("enter").disabled = false; $("enter").textContent = "נכנסים"; $("enter").focus();
     $("enter").onclick = () => {
-      if (STORY) { startSound(barSounds); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = $("phoneBtn").hidden = false; showStats(); mode = "walk"; $("enter").blur(); Story.run().catch(e => console.error(e)); return; }
-      startSound(barSounds); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = false; showStats();
+      if (STORY) { startSound(barSounds); THEIRS.forEach(Sing.prepare); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = $("phoneBtn").hidden = false; showStats(); mode = "walk"; $("enter").blur(); Story.run().catch(e => console.error(e)); return; }
+      startSound(barSounds); THEIRS.forEach(Sing.prepare); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = false; showStats();
       mode = "walk"; camYaw = Math.PI - 0.5; goal("ניר מחכה לך ליד הכניסה. דבר איתו", people.nir); $("enter").blur();
     };
   } catch (e) { console.error(e); $("enter").textContent = "הבר לא נטען. צריך חיבור לאינטרנט, ולפתוח דרך האפליקציה"; }

@@ -277,8 +277,8 @@ async function gather() {
   for (const a of cast()) if (!a.gone) a.face = me; shot = FACE;
 }
 async function cheer(lines) {
-  $("talk").hidden = true; shot = WIDE; for (const a of [...cast(), me]) if (!a.gone) { a.face = null; a.person.acts.cheer.timeScale = 0.9 + Math.random() * 0.2; a.play("cheer"); } chantSound();
-  for (const t of lines) { $("chant").textContent = t; await wait(2200); } $("chant").textContent = ""; for (const a of [...cast(), me]) if (a.act === "cheer") a.play("idle"); shot = null; mode = "walk";
+  $("talk").hidden = true; shot = WIDE; for (const a of [...cast(), me]) if (!a.gone) { a.face = null; a.person.acts.cheer.timeScale = 0.9 + Math.random() * 0.2; a.play("cheer"); } roar(0.7);
+  for (const t of lines) { $("chant").textContent = t; await wait(1400); } await chorus(pick(THEIRS), pick([0, 2]), 2); for (const a of [...cast(), me]) if (a.act === "cheer") a.play("idle"); shot = null; mode = "walk";
 }
 /* איך באים למשחק. הבחירה נשמרת ומשפיעה ביציע */
 async function plan(id) {

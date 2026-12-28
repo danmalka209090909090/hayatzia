@@ -37,7 +37,7 @@
   <p id="coverText"></p>
   <p class="help" id="coverHelp">אתה צועד לבד עם כולם, והמסך זז איתך. החיצים או WASD: לזוז בין האנשים או לצאת הצידה.<br>רווח, כשהעיגול נסגר: לשיר על הקצב. לדבר עם מישהו: להתקרב ורווח.</p>
   <button type="button" class="main" id="enter" disabled>טוען…</button>
-  <p><a href="bar.html" style="color:#b8afbd">חזרה לבר</a></p>
+  <p><a href="bar.html" style="color:#b8afbd">חזרה לבר</a> · <a href="songs.html" style="color:#b8afbd">השירים של היציע</a></p>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -57,6 +57,7 @@
 <script src="crowd.js"></script>
 <script src="flares.js"></script>
 <script src="songs.js"></script>
+<script src="sing.js"></script>
 <script src="cloth.js"></script>
 <script>
 "use strict";
@@ -178,7 +179,7 @@ function pickEvents() {
 }
 const asked = new URLSearchParams(location.search).get("events"), PLAN = asked ? asked.split(",").filter(id => EVENTS[id]) : pickEvents();
 
-const SET = [...mix(SONGS.filter(s => !past.songs.includes(s.name))), ...mix(SONGS.filter(s => past.songs.includes(s.name)))].slice(0, 4); let song = SET[0], songNo = 0, songStart = 0;
+const REST = SONGS.filter(s => !THEIRS.includes(s)), SET = [...mix(THEIRS), ...mix(REST.filter(s => !past.songs.includes(s.name))), ...mix(REST.filter(s => past.songs.includes(s.name)))].slice(0, 4); let song = SET[0], songNo = 0, songStart = 0;
 
 /* ---------- טעינה ---------- */
 let holders = [], officers = [], strangers = [];
@@ -249,9 +250,10 @@ function music(dt) {
   if (n > lastBeat) {
     if (n - lastBeat < 3 || lastBeat < 0) {
       const k = n % 8, talk = mode === "talk" ? 0.3 : 1; if (S.drum) { thud((k % 4 === 0 ? 0.75 : 0.45) * talk); if (k === 6 || k === 3) thud(0.35 * talk, BEAT / 2); } if (k % 2) noiseBurst(1700, 0.9, 0.05 * talk * (0.3 + stats.mood / 100), 0.09, "bandpass", 0.004);
-      const step = n - songStart; if (step >= 64) nextSong(n); else if (step >= 0 && step % 8 === 0) voices(song.tune.map((v, i) => [v, i * BEAT, BEAT * 0.94]), (0.25 + stats.mood / 110) * talk);
+      const step = n - songStart; if (step >= (song.beats || 64)) nextSong(n); else if (step >= 0 && step % 8 === 0) Sing.sing(song, step / 8, (0.35 + stats.mood / 110) * talk);
     } lastBeat = n;
   }
+  Sing.tape(song, b - songStart, true, (0.35 + stats.mood / 110) * (mode === "talk" ? 0.3 : 1));
   const line = song.lines[Math.floor(Math.max(0, b - songStart) / 8) % 4], quiet = mode === "talk"; if (line !== showing) { showing = line; $("songLine").textContent = line; $("songName").textContent = `♪ ${song.name}`; } $("song").hidden = quiet; $("drum").hidden = quiet;
   const r = Math.round(b / 2), left = r * 2 - b, ring = $("ring").querySelector("i"), show = left >= 0 ? left : left + 2; ring.style.transform = `scale(${1 + show * 0.5})`; ring.style.opacity = 1 - show * 0.35;
   const over = Math.floor((b - 0.42) / 2); if (over > lastRing) { if (struck < over && lastRing >= 0) missed(); lastRing = over; }
@@ -360,8 +362,8 @@ async function bigNight() { await until(() => START - 6 - front > 34); if (finis
 async function arrive() {
   going = false; finished = true; mode = "scene"; $("drum").hidden = $("song").hidden = $("goal").hidden = $("talk").hidden = $("prompt").hidden = true; me.arm = role === "דגל" ? "flag" : role === "תוף" ? "drum" : "pump"; me.moving = false; me.yaw = Math.PI; people.sasson.slot = null; people.sasson.lookAt(0, front + 5);
   if (BIG) storm(13);
-  shot = { from: [3.2, 3.4, front - 6.5], to: [0, 1.3, front + 5] }; roar(1.4); for (let i = 0; i < 24; i++) thud(i % 4 === 3 ? 0.5 : 0.9, i * BEAT); voices([...song.tune, ...song.tune].map((v, i) => [v, i * BEAT, BEAT * 0.94]), 1.1);
-  for (const t of ["הגענו!", song.lines[2], song.lines[3]]) { $("chant").textContent = t; await wait(2700); } $("chant").textContent = "";
+  shot = { from: [3.2, 3.4, front - 6.5], to: [0, 1.3, front + 5] }; roar(1.4); Sing.tape(null, -1); if (song.own) song = THEIRS[0]; Sing.prepare(song);
+  $("chant").textContent = "הגענו!"; await wait(1600); await chorus(song, 2, 2, 1.2);
   shot = { from: [0.6, 2.3, front + 11], to: [0, 4.4, END - 7] }; await wait(3200); finish();
 }
 function finish() {
@@ -394,7 +396,7 @@ $("coverText").textContent = `${BIG ? MATCHES[match] + ". " : ""}${AIR.name}. כ
   try {
     await Promise.all([loadPeople(), streetReady]); paintCloth(); snare(people.omer); if (role === "תוף") snare(me); else if (role === "מגפון") scene.add(hornProp); else { me.always = me.arm = "flag"; FLAGS.push({ on: () => me.root.visible && me.arm === "flag", at: o => handBone(me, o), yaw: () => me.root.rotation.y }); }
     zero = clockNow(); ready = true; settle = 60; tellRing("שיר!"); $("enter").disabled = false; $("enter").textContent = "יוצאים לצעדה"; $("enter").focus();
-    $("enter").onclick = () => { startSound(streetSounds); zero = clockNow(); lastBeat = lastRing = struck = -1; songStart = 4; $("cover").hidden = true; for (const id of ["goal", "meters", "sound", "drum", "song"]) $(id).hidden = false; $("drumInfo").textContent = "רווח, על הקצב"; showStats(); mode = "walk"; goal("תתכוננו, יוצאים"); $("enter").blur(); story(); };
+    $("enter").onclick = () => { startSound(streetSounds); SET.forEach(Sing.prepare); Sing.mine().then(l => SET.splice(1, 0, ...l)); zero = clockNow(); lastBeat = lastRing = struck = -1; songStart = 4; $("cover").hidden = true; for (const id of ["goal", "meters", "sound", "drum", "song"]) $(id).hidden = false; $("drumInfo").textContent = "רווח, על הקצב"; showStats(); mode = "walk"; goal("תתכוננו, יוצאים"); $("enter").blur(); story(); };
   } catch (e) { console.error(e); $("enter").textContent = "הצעדה לא נטענה. צריך חיבור לאינטרנט, ולפתוח דרך האפליקציה"; }
 })();
 </script>
