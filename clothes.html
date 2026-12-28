@@ -163,7 +163,7 @@ group("מבנה גוף", "build", Object.keys(BUILD), textButton, "more");
   remove.onclick = () => { look.logo = ""; logo = null; file.value = ""; refreshPictures(); dress(); };
   $("more").append(h, file, remove);
 }
-$("bar").onclick = () => { location.href = "manage.html"; };
+$("bar").onclick = () => { location.href = "bar.html"; };
 $("bar").hidden = !hero?.clothes;
 $("save").onclick = () => {
   if (!hero) { $("message").textContent = "קודם ממלאים פרטים בשלב 1."; return; }

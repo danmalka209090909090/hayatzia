@@ -21,6 +21,10 @@
 <div id="drum" hidden><button type="button" id="ring"><span id="ringText">עכשיו!</span><i></i></button><div id="drumInfo" style="text-shadow:0 1px 4px #000"></div></div>
 <div id="chant"></div>
 <button type="button" id="sound" aria-pressed="true" hidden>קול: פועל</button>
+<div id="note" role="status"></div>
+<button type="button" id="phoneBtn" hidden>הטלפון<span id="phoneN" hidden></span></button>
+<div id="phone" hidden><div id="phoneBody"><iframe id="phoneIn" title="הטלפון שלך"></iframe><button type="button" id="phoneOff">לשים בכיס</button></div></div>
+<div id="black"><div id="blackTitle"></div><div id="blackSub"></div></div>
 <div id="cover"><div>
   <h1 id="coverTitle">המפגש בבר</h1>
   <p id="coverText">ערב לפני המשחק. כל הארגון בפנים.</p>
@@ -38,12 +42,16 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="orgs.js"></script>
+<script src="season.js"></script>
 <script src="character.js"></script>
 <script src="world.js"></script>
 <script src="people.js"></script>
 <script src="bar-room.js"></script>
+<script src="story.js"></script>
 <script>
 "use strict";
+if (!hero?.team) location.replace("manage.html");
+const STORY = !!hero?.bar && new URLSearchParams(location.search).get("night") !== "first";   // ערב ההיכרות קורה פעם אחת, ואחריו הסיפור
 async function loadPeople() {
   await loadLogo(); dressRoom();
   for (const c of Object.values(CAST)) loadBase(c.base).catch(() => {});       // כולם נטענים במקביל
@@ -176,7 +184,8 @@ function useItem(item) {
     const spine = me.person.model.getObjectByName("Bip01_Spine2"); item.mesh.scale.setScalar(0.72); item.mesh.position.set(-0.23, 1.55, 0.05); item.mesh.rotation.set(0, Math.PI / 2, 0);
     me.root.add(item.mesh); me.root.updateMatrixWorld(true); spine.attach(item.mesh);       // על הכתף
     thud(0.3); goal("תביא את הבד לששון, ליד הבר", people.sasson);
-  } else if (mode === "choose" && item.role) choose(item);
+  } else if (item.way) Story.door();
+  else if (mode === "choose" && item.role) choose(item);
 }
 let chosen = null;
 async function choose(item) {
@@ -226,9 +235,9 @@ function finish() {
   if (hero) try { localStorage.setItem(KEY, JSON.stringify({ ...hero, stats, role, bar: { leaked: !!flags.leaked, avi: !!flags.avi } })); } catch { /* לא נשמר */ }
   $("coverTitle").textContent = "נתראה מחר";
   $("coverText").textContent = `התפקיד שלך: ${role}. ${flags.leaked ? "הזר יודע יותר ממה שהוא צריך, והמשטרה תהיה ערוכה." : "הזר יצא בידיים ריקות."}`;
-  $("coverHelp").textContent = flags.avi ? "השלב הבא: הצעדה לאצטדיון." : "השלב הבא: הצעדה לאצטדיון. (לא דיברת עם אבי, האיש המבוגר ליד הטלוויזיה. יש לו סיפור בשבילך.)";
-  $("enter").textContent = "יוצאים לצעדה"; $("enter").onclick = () => { location.href = "march.html"; };
-  $("again").href = "bar.html"; $("again").textContent = "עוד סיבוב בבר"; $("cover").hidden = false;
+  $("coverHelp").textContent = flags.avi ? "" : "(לא דיברת עם אבי, האיש המבוגר ליד הטלוויזיה. יש לו סיפור בשבילך.)";
+  $("enter").textContent = "ממשיכים בסיפור"; $("enter").onclick = () => { location.href = "bar.html"; };
+  $("again").href = "bar.html?night=first"; $("again").textContent = "עוד סיבוב בבר"; $("cover").hidden = false;
 }
 
 /* ---------- התוף: שמונה מכות על הקצב ---------- */
@@ -262,14 +271,15 @@ const keys = new Set(), MOVE = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: 
 let near = null, camYaw = Math.PI, camPitch = 0.2, drag = null, focus = null, pending = null;
 function interact(thing) {
   if (!thing) return;
-  if (thing instanceof Actor) { if (mode === "walk" && !thing.gone && !thing.path.length) talk(thing, SCRIPTS[thing.id]); }
+  if (thing instanceof Actor) { if (mode === "walk" && !thing.gone && !thing.path.length) talk(thing, STORY ? Story.onTalk : SCRIPTS[thing.id]); }
   else useItem(thing);
 }
-const usable = item => (item === ITEMS.cloth ? mode === "walk" && flags.met && !carrying && !flags.cloth : mode === "choose" && item.mesh.visible);
+const usable = item => (item.way ? mode === "walk" && Story.open : item === ITEMS.cloth ? mode === "walk" && flags.met && !carrying && !flags.cloth : mode === "choose" && item.mesh.visible);
 addEventListener("keydown", e => {
+  if (STORY && (e.code === "KeyT" || (e.code === "Escape" && mode === "phone"))) return Story.phone();
   if (MOVE[e.code]) { keys.add(MOVE[e.code]); if (mode === "walk" || mode === "choose") e.preventDefault(); }
   if ((e.code === "Space" || e.code === "KeyE" || e.code === "Enter") && !e.repeat) {
-    if (mode === "cover" || (document.activeElement?.closest("#answers"))) return;
+    if (mode === "cover" || mode === "phone" || (document.activeElement?.closest("#answers"))) return;
     e.preventDefault();
     if (strike) strike(); else if (advance) advance(); else if (!$("answers").children.length) interact(near);
   }
@@ -357,7 +367,7 @@ function frame(dt) {
     walk(dt); for (const a of [me, ...cast()]) if (!a.gone) a.update(dt);
     nearest(); film(dt);
     for (const a of cast()) if (!a.gone) a.root.visible = mode !== "walk" && mode !== "choose" || Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 0.85;   // לא מסתיר את המצלמה
-    for (const a of cast()) label(a, a.id === "stranger" && !flags.drum ? "" : a.name, 2.02, goalTarget === a);
+    for (const a of cast()) label(a, !STORY && a.id === "stranger" && !flags.drum ? "" : a.name, 2.02, goalTarget === a);
     for (const i of Object.values(ITEMS)) label(i, usable(i) ? i.name : "", i.height, usable(i) && (goalTarget === i || !!i.role));
   }
   liveRoom(dt);
@@ -366,11 +376,14 @@ function frame(dt) {
 renderer.setAnimationLoop(() => { const dt = clock.getDelta(); if (ready) pace(dt); frame(Math.min(0.05, dt)); });
 
 $("sound").onclick = () => { muted = !muted; $("sound").textContent = muted ? "קול: כבוי" : "קול: פועל"; $("sound").setAttribute("aria-pressed", !muted); setVolume(); };
+$("phoneBtn").onclick = () => Story.phone(true); $("phoneOff").onclick = () => Story.phone(false); $("phone").onclick = e => { if (e.target === $("phone")) Story.phone(false); };
+if (STORY) { Story.setup(); [$("coverTitle").textContent, $("coverText").textContent] = Story.title(); $("again").textContent = "להחליף בגדים"; }
 (async () => {
   try {
     await Promise.all([loadPeople(), roomReady]); lightFromRoom();
     ready = true; settle = 60; $("enter").disabled = false; $("enter").textContent = "נכנסים"; $("enter").focus();
     $("enter").onclick = () => {
+      if (STORY) { startSound(barSounds); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = $("phoneBtn").hidden = false; showStats(); mode = "walk"; $("enter").blur(); Story.run().catch(e => console.error(e)); return; }
       startSound(barSounds); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = false; showStats();
       mode = "walk"; camYaw = Math.PI - 0.5; goal("ניר מחכה לך ליד הכניסה. דבר איתו", people.nir); $("enter").blur();
     };

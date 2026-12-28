@@ -30,7 +30,7 @@
   <p id="coverText"></p>
   <p class="help" id="coverHelp">המצלמה עובדת לבד: היציע, המשחק והתגובה של האנשים. אפשר גם לבחור לבד עם 1 עד 4, ולהסתכל לצדדים עם החיצים.</p>
   <button type="button" class="main" id="enter" disabled>טוען…</button>
-  <p><a href="manage.html" style="color:#b8afbd">חזרה למשרד הארגון</a></p>
+  <p><a href="bar.html" style="color:#b8afbd">חזרה לבר</a></p>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -51,9 +51,11 @@
 "use strict";
 /* איזה משחק. ?demo=קבוצה מריץ משחק לדוגמה בלי לגעת בעונה השמורה */
 const SAVE = "yatzia.season", ask_ = new URLSearchParams(location.search), DEMO = ask_.get("demo"), readSave = () => { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } };
-if (DEMO) { Season.start(DEMO, +ask_.get("seed") || 5); for (let i = +ask_.get("skip") || 0; i > 0; i--) { const x = Season.next(); Season.finish(x, Season.match(x).score); } } else if (!hero || !Season.load(readSave()?.[team])) location.replace("manage.html");
-if (!Season.state || Season.state.over) { if (!DEMO) location.replace("manage.html"); Season.start(team, 5); }
+if (DEMO) { Season.start(DEMO, +ask_.get("seed") || 5); for (let i = +ask_.get("skip") || 0; i > 0; i--) { const x = Season.next(); Season.finish(x, Season.match(x).score); } } else if (!hero || !Season.load(readSave()?.[team])) location.replace("bar.html");
+if (!Season.state || Season.state.over) { if (!DEMO) location.replace("bar.html"); Season.start(team, 5); }
 const M = Season.next(), G = Season.match(M);
+/* מה שהוחלט בבר: איך באים, ומה קורה ביציע בזכות הסיפור */
+const TALE = (() => { try { const s = !DEMO && JSON.parse(localStorage.getItem("yatzia.story"))?.[team]; return { ...(s?.plan?.key === `${Season.state.year}-${M.round}` && s.plan), line: s?.facts?.match }; } catch { return {}; } })();
 </script>
 <script src="ground.js"></script>
 <script src="crowd.js"></script>
@@ -78,7 +80,7 @@ const SAY = {
 const score = [0, 0], lead = () => (M.us ? score[0] - score[1] : score[1] - score[0]), S = { t: 0, run: false, fast: false, over: false, noise: 0.5, clock: "", quiet: 0 };
 const tell = (text, cry) => { $("event").textContent = text; clearTimeout(tell.t); tell.t = setTimeout(() => { $("event").textContent = ""; }, 5200); if (cry) { $("shout").textContent = cry; clearTimeout(tell.c); tell.c = setTimeout(() => { $("shout").textContent = ""; }, 2300); } };
 const board = () => { $("digits").textContent = `${score[1]} - ${score[0]}`; drawScreen(score, S.clock || "הפתיחה"); };
-function calm() { const d = lead(); mood(0, SING, Math.max(0.55, Math.min(1, 0.66 + M.size * 0.06 + d * 0.08))); mood(1, SING, Math.max(0.35, Math.min(0.95, 0.6 - d * 0.1))); mood(2, WATCH, 0.15); }
+function calm() { const d = lead(); mood(0, SING, Math.max(0.55, Math.min(1, (TALE.how === "voice" ? 0.78 : 0.66) + M.size * 0.06 + d * 0.08))); mood(1, SING, Math.max(0.35, Math.min(0.95, 0.6 - d * 0.1))); mood(2, WATCH, 0.15); }
 function joy(ours, seconds, hall = true) { mood(ours ? 0 : 1, GOAL, 1); mood(ours ? 1 : 0, SAD, 1); if (hall) mood(2, ours === M.us ? GOAL : SAD, 1); if (ours) { S.noise = 1.3; roar(2.6); later(0.5, () => roar(2)); thud(1); } else { S.noise = 0.15; S.quiet = 4.5; roar(0.5); } later(ours ? seconds : 4.2, calm); }
 
 /* ---------- מהלך המשחק ---------- */
@@ -99,9 +101,10 @@ async function perform(e) {
 }
 const RATE = () => (S.fast ? 1.9 : 0.48);
 async function story() {
-  let at = 0; board(); lineUp(0, true); calm(); mood(2, CLAP, 1); cut("fans", 6.5); tell(`${M.label}. ${num(M.crowd.total)} ב${M.ground}.`); if (M.size > 2) blazeUp(24, 11); await rest_(6.5); mood(2, WATCH, 0.15); cut("stand", 8);
+  let at = 0; board(); lineUp(0, true); calm(); mood(2, CLAP, 1); cut("fans", 6.5); tell(`${M.label}. ${num(M.crowd.total)} ב${M.ground}.`); if (TALE.how === "fire" ? !TALE.caught : M.size > 2) blazeUp(24, 11); await rest_(6.5); if (TALE.caught) { tell("השוטרים מצאו את האבוקות בשער. נכנסתם בלי."); await rest_(3); } mood(2, WATCH, 0.15); cut("stand", 8);
   for (const half of [1, 2]) {
     PLAYING.half = half; const base = (half - 1) * 45; if (half === 2) { cut("fans", 5); tell(`יוצאים לחצי השני. ${lead() > 0 ? "שרים בלי הפסקה." : lead() < 0 ? "עכשיו הם צריכים אותנו." : "הכול פתוח."}`); } await kickOff(half === 1 ? 0 : 1, true); S.t = base; S.run = true; S.half = half;
+    if (half === 1 && TALE.line) later(9, () => { tell(TALE.line); cut("fans", 6); });
     while (at < G.events.length && G.events[at].half === half) { const e = G.events[at++]; await when(() => S.t + 1 >= e.m, 1e6); if (S.over) return; S.run = false; await perform(e); if (S.over) return; S.run = true; }
     await when(() => S.t >= G.ends[half - 1], 1e6); if (S.over) return; S.run = false; stop_(); whistle(); if (half === 1) { S.clock = "מחצית"; board(); tell(`מחצית, ${score[1]}:${score[0]}.`, "מחצית"); mood(2, WATCH); mood(0, CLAP); for (const p of ALL) if (p.side !== undefined) { p.script = false; p.act = null; p.goal = { x: p.x * 0.4, z: LZ + 2 }; p.pace = 2.2; } cut("stand", 5); await pause_(6); calm(); }
   }
@@ -154,7 +157,7 @@ function music(dt) {
 /* ---------- כפתורים ---------- */
 function buttons() {
   const b = (text, on, f, main) => { const x = document.createElement("button"); x.type = "button"; x.textContent = text; x.onclick = () => { f(); buttons(); x.blur(); }; if (main) x.className = "main"; if (on !== null) x.setAttribute("aria-pressed", on); return x; }, gap = () => document.createElement("span");
-  $("bar").replaceChildren(...(S.over ? [b("להמשיך", null, () => { location.href = DEMO ? location.href : "manage.html#played"; }, true)] : [...[["auto", "מצלמה לבד"], ["stand", "מהיציע"], ["fans", "האנשים"], ["pitch", "המגרש"]].map(([k, t]) => b(t, view === k, () => { view = k; })), gap(), b("חלון קטן", inset, () => { inset = !inset; }), b("מהיר", S.fast, () => { S.fast = !S.fast; }), b("ישר לסוף", null, () => end(true))]), b(muted ? "קול: כבוי" : "קול: פועל", null, () => { muted = !muted; setVolume(); }));
+  $("bar").replaceChildren(...(S.over ? [b("חזרה לבר, עם כולם", null, () => { location.href = DEMO ? location.href : "bar.html"; }, true)] : [...[["auto", "מצלמה לבד"], ["stand", "מהיציע"], ["fans", "האנשים"], ["pitch", "המגרש"]].map(([k, t]) => b(t, view === k, () => { view = k; })), gap(), b("חלון קטן", inset, () => { inset = !inset; }), b("מהיר", S.fast, () => { S.fast = !S.fast; }), b("ישר לסוף", null, () => end(true))]), b(muted ? "קול: כבוי" : "קול: פועל", null, () => { muted = !muted; setVolume(); }));
 }
 
 /* ---------- הכול יחד ---------- */

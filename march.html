@@ -37,7 +37,7 @@
   <p id="coverText"></p>
   <p class="help" id="coverHelp">אתה צועד לבד עם כולם, והמסך זז איתך. החיצים או WASD: לזוז בין האנשים או לצאת הצידה.<br>רווח, כשהעיגול נסגר: לשיר על הקצב. לדבר עם מישהו: להתקרב ורווח.</p>
   <button type="button" class="main" id="enter" disabled>טוען…</button>
-  <p><a href="manage.html" style="color:#b8afbd">חזרה למשרד הארגון</a></p>
+  <p><a href="bar.html" style="color:#b8afbd">חזרה לבר</a></p>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -368,8 +368,8 @@ function finish() {
   mode = "cover"; const { mood, ...keep } = stats;
   if (hero) try { localStorage.setItem(KEY, JSON.stringify({ ...hero, stats: keep, marches: { count: past.count + 1, big: BIG, recent: [...S.done, ...past.recent].slice(0, 5), songs: SET.map(s => s.name).slice(0, 3), friend: S.friend || past.friend || false } })); } catch { /* לא נשמר */ }
   $("coverTitle").textContent = "הגעתם לשער"; $("coverText").textContent = `${mood > 70 ? "כל הרחוב שמע אתכם." : mood > 40 ? "צעדה טובה. ביציע יהיה חזק יותר." : "היה שקט מדי. ששון שם לב."} שרת על הקצב ${S.hits} פעמים.`;
-  $("coverHelp").textContent = `הצעדה הבאה תהיה אחרת: רחוב אחר, שעה אחרת ואירועים אחרים. השלב הבא בסיפור, מחוץ לאצטדיון, עוד לא נבנה.`;
-  $("enter").textContent = "עוד צעדה"; $("enter").onclick = () => location.reload(); $("meters").hidden = true; $("cover").hidden = false;
+  $("coverHelp").textContent = "מאחורי השער כבר שומעים את התופים.";
+  $("enter").textContent = "נכנסים ליציע"; $("enter").onclick = () => { location.href = "match.html"; }; $("meters").hidden = true; $("cover").hidden = false;
 }
 
 /* ---------- הכול יחד ---------- */
