@@ -68,6 +68,15 @@ const TEAM_COLORS = {
   "הפועל ירושלים": ["#c8102e", "#151515"], "עירוני טבריה": ["#1d5fbf", "#f2f2f2"]
 };
 
+/* שמות אמיתיים של ארגוני אוהדים (נבדק בדצמבר 2026). רק השמות: הסמלים, הסיפור והאירועים במשחק הם שלנו.
+   קבוצה שלא נמצא לה שם בטוח נשארת ריקה, ולא ממציאים */
+const ORGS = {
+  "הפועל באר שבע": ["אולטרא סאוט"], "מכבי תל אביב": ["מכבי פנאטיקס"], "הפועל תל אביב": ["אולטראס הפועל"],
+  "מכבי חיפה": ["הקופים הירוקים", "אולטראס חיפה"], "בית\"ר ירושלים": ["לה פמיליה"], "מכבי נתניה": ["ואטוס לוקוס"],
+  "בני סכנין": ["אולטראס סכנין"], "הפועל חיפה": ["גייט 5"], "מכבי פתח תקווה": ["KIB"], "הפועל פתח תקווה": ["החזית הכחולה"],
+  "הפועל רמת גן": [], "עירוני קריית שמונה": [], "הפועל ירושלים": ["הבריגדה"], "עירוני טבריה": []
+};
+
 let hero = null;
 try { hero = JSON.parse(localStorage.getItem(KEY)); } catch { /* אין דמות שמורה */ }
 const team = hero && TEAM_COLORS[hero.team] ? hero.team : "הפועל באר שבע";
@@ -77,6 +86,7 @@ $("who").textContent = hero?.name ? `שלב 2 · ${hero.name} · ${team}` : `ש�
 /* ששת הפריטים */
 const PALETTE = [...new Set([main, second, "#151515", "#f2f2f2", "#6b6e76", "#1d2a4a", "#b9a06c"])];
 const look = Object.assign({ shirt: main, pattern: "חלקה", pants: "#151515", shoes: "#f2f2f2", character: 0, skin: "טבעי", hairColor: "טבעי", height: "רגיל", build: "רגיל", glasses: "בלי", logo: "", emblem: "המכוסה", scarf: main, cap: "בלי", mask: "בלי", print: "אולטראס" }, hero?.clothes);
+if (look.print === "אולטראס" && ORGS[team][0]) look.print = ORGS[team][0];   // שם ברירת המחדל הישן
 if (!look.design) { look.design = "הקלאסית"; if (look.emblem === "בלי") look.emblem = "המכוסה"; }   // לוק שנשמר לפני שהיו חולצות מוכנות
 
 if (!(look.character >= 0 && look.character <= 3)) look.character = 0;
@@ -184,9 +194,9 @@ function drawWolf(g) {
 }
 
 /* הדפס שלם: קרניים, הציור, שם בקשת, סרט עם העיר ושחיקה של דפוס */
-function emblem(kind) {
-  const c = document.createElement("canvas"); c.width = c.height = 1024;
-  const g = c.getContext("2d");
+function emblem(kind, size = 1024) {
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  const g = c.getContext("2d"); g.scale(size / 1024, size / 1024);
   g.save(); g.translate(512, 430);
   for (let i = 0; i < 24; i++) { g.rotate(Math.PI / 12); poly(g, [[0, 0], [470, -34], [470, 34]], i % 2 ? main : second); }
   g.restore();
@@ -197,7 +207,8 @@ function emblem(kind) {
   g.lineWidth = 14; g.strokeStyle = INK; g.beginPath(); g.arc(512, 430, 346, 0, 7); g.stroke();
   EMBLEMS[kind](g);
 
-  const letters = [...(look.print.trim() || "אולטראס")].reverse();
+  const name = look.print.trim() || "אולטראס", letters = [...name];
+  if (/[א-ת]/.test(name)) letters.reverse();             // עברית נכתבת מימין לשמאל
   g.font = `900 ${letters.length > 9 ? 80 : 104}px "Segoe UI Black", Arial`;
   g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.direction = "ltr";
   const widths = letters.map(l => g.measureText(l).width + 8), radius = 415;
@@ -226,17 +237,19 @@ function emblem(kind) {
 /* חולצות מוכנות: x ו־y במטרים על הגוף (0,0 = מרכז החזה), arm = שרוול. מחזיר איזה צבע מהרשימה */
 const DARK = "#151515";
 const DESIGNS = {
-  "הקלאסית": { colors: [DARK], at: () => 0 },
-  "שרוולים": { colors: [DARK, main], at: (x, y, arm) => arm ? 1 : 0 },
-  "הקבוצתית": { colors: [main, second], at: (x, y, arm) => arm ? 1 : 0 },
-  "חצי חצי": { colors: [main, second === DARK ? DARK : second], at: x => x > 0 ? 1 : 0 },
-  "פס חזה": { colors: [DARK, main, second], at: (x, y, arm) => arm || Math.abs(y + 0.03) > 0.075 ? 0 : Math.abs(y + 0.03) > 0.055 ? 2 : 1 },
-  "אלכסון": { colors: [main, second], at: (x, y, arm) => !arm && Math.abs(x - y * 0.8 - 0.02) < 0.055 ? 1 : 0 },
-  "טבעות": { colors: [main, second], at: (x, y, arm) => Math.floor(((arm ? x : y) + 3) / 0.07) % 2 },
-  "פסים": { colors: [main, second], at: x => Math.floor((x + 3.03) / 0.06) % 2 },
+  "הקלאסית": { colors: [DARK], at: () => 0, gl: "0" },
+  "שרוולים": { colors: [DARK, main], at: (x, y, arm) => arm ? 1 : 0, gl: "arm ? 1 : 0" },
+  "הקבוצתית": { colors: [main, second], at: (x, y, arm) => arm ? 1 : 0, gl: "arm ? 1 : 0" },
+  "חצי חצי": { colors: [main, second === DARK ? DARK : second], at: x => x > 0 ? 1 : 0, gl: "x > 0. ? 1 : 0" },
+  "פס חזה": { colors: [DARK, main, second], at: (x, y, arm) => arm || Math.abs(y + 0.03) > 0.075 ? 0 : Math.abs(y + 0.03) > 0.055 ? 2 : 1,
+    gl: "arm || abs(y + .03) > .075 ? 0 : abs(y + .03) > .055 ? 2 : 1" },
+  "אלכסון": { colors: [main, second], at: (x, y, arm) => !arm && Math.abs(x - y * 0.8 - 0.02) < 0.055 ? 1 : 0,
+    gl: "!arm && abs(x - y * .8 - .02) < .055 ? 1 : 0" },
+  "טבעות": { colors: [main, second], at: (x, y, arm) => Math.floor(((arm ? x : y) + 3) / 0.07) % 2, gl: "int(mod(floor(((arm ? x : y) + 3.) / .07), 2.))" },
+  "פסים": { colors: [main, second], at: x => Math.floor((x + 3.03) / 0.06) % 2, gl: "int(mod(floor((x + 3.03) / .06), 2.))" },
   "הסוואה": { colors: [DARK, main, "#4a4d55"], at: (x, y) => {
     const n = Math.sin(x * 31 + Math.sin(y * 23) * 1.7) + Math.sin(y * 37 + Math.sin(x * 27) * 1.9);
-    return n > 0.75 ? 1 : n < -0.8 ? 2 : 0; } }
+    return n > 0.75 ? 1 : n < -0.8 ? 2 : 0; }, gl: "camo(x, y)" }
 };
 if (!DESIGNS[look.design]) look.design = "הקלאסית";
 const pictures = [];                                     // תמונות קטנות שמתעדכנות כשהסמל משתנה
@@ -264,10 +277,27 @@ function badge() {                                       // הסמל שנבחר,
   if (logo) return logo;
   if (!EMBLEMS[look.emblem]) return null;
   const key = look.emblem + "|" + look.print;
-  if (key !== badgeKey) { badgeArt = emblem(look.emblem); badgeKey = key; }
+  if (key !== badgeKey) { badgeArt = emblem(look.emblem, 2048); badgeKey = key; }
   return badgeArt;
 }
 function refreshPictures() { pictures.forEach(f => f()); }
+{
+  const h = document.createElement("h2"); h.textContent = "הארגון שלך";
+  const row = document.createElement("div"); row.className = "row";
+  const input = document.createElement("input"); input.type = "text"; input.maxLength = 14; input.value = look.print; input.style.marginTop = "6px";
+  input.setAttribute("aria-label", "שם הארגון"); input.placeholder = "או שם משלך";
+  const mark = () => row.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.textContent === look.print));
+  let timer;
+  const change = wait => { mark(); clearTimeout(timer); timer = setTimeout(() => { refreshPictures(); dress(); }, wait); };
+  for (const name of ORGS[team]) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = name;
+    b.onclick = () => { input.value = look.print = name; change(0); };
+    row.append(b);
+  }
+  if (!ORGS[team].length) { row.className = "sub"; row.textContent = "לא נמצא שם בטוח לארגון של הקבוצה הזאת. תכתוב אותו כאן:"; }
+  input.oninput = () => { look.print = input.value; change(200); };
+  mark(); $("options").append(h, row, input);
+}
 group("הסמל של הארגון", "emblem", [...Object.keys(EMBLEMS), "בלי"], (b, v) => v === "בלי" ? textButton(b, v)
   : pictureButton(b, v, g => g.drawImage(emblem(v), 0, 0, 156, 156)));
 group("חולצה", "design", Object.keys(DESIGNS), (b, v) => pictureButton(b, v, g => shirtPicture(g, v)));
@@ -279,13 +309,6 @@ group("מכנסיים", "pants", PALETTE, colorButton, "more");
 group("נעליים", "shoes", PALETTE, colorButton, "more");
 group("גובה", "height", Object.keys(HEIGHT), textButton, "more");
 group("מבנה גוף", "build", Object.keys(BUILD), textButton, "more");
-{
-  const h = document.createElement("h2"); h.textContent = "שם הארגון";
-  const input = document.createElement("input"); input.type = "text"; input.maxLength = 14; input.value = look.print;
-  input.setAttribute("aria-label", "שם הארגון");
-  let timer; input.oninput = () => { look.print = input.value; clearTimeout(timer); timer = setTimeout(() => { refreshPictures(); dress(); }, 250); };
-  $("more").append(h, input);
-}
 {
   const h = document.createElement("h2"); h.textContent = "סמל מקובץ שלך";
   const file = document.createElement("input"); file.type = "file"; file.accept = "image/*";
@@ -321,8 +344,9 @@ $("save").onclick = () => {
 
 /* ---------- תלת־ממד ---------- */
 const stage = $("stage");
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1) * 1.6, 2.5));   // מציירים גדול ומקטינים: תמונה חדה יותר
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });   // במקום החלקה: מציירים ב־4K ומקטינים למסך
+const FULL = 3840 * 2160;                                // כמות הנקודות של 4K
+let quality = 1;                                         // יורד לבד אם המחשב לא עומד בזה
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
@@ -332,11 +356,13 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x17151d);
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
 function resize() {
+  const area = Math.max(1, stage.clientWidth * stage.clientHeight);
+  renderer.setPixelRatio(Math.min(6, Math.max(1, Math.sqrt(FULL * quality / area))));
   renderer.setSize(stage.clientWidth, stage.clientHeight);
   camera.aspect = stage.clientWidth / stage.clientHeight;
   camera.updateProjectionMatrix();
 }
-addEventListener("resize", resize); resize();
+resize(); new ResizeObserver(resize).observe(stage);
 scene.add(new THREE.HemisphereLight(0xe6ecff, 0x40332c, 0.75));
 const sun = new THREE.DirectionalLight(0xfff0dd, 1.15);
 sun.position.set(2, 5, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -437,23 +463,27 @@ function regionMap(tris) {
   return map;
 }
 
-/* לכל נקודה בתמונת הבגד: איפה היא על הגוף (במילימטרים), כדי שהדוגמה תהיה רציפה בין החלקים */
-function bodyMap(tris, center) {
-  const px = new Int16Array(SIZE * SIZE), py = new Int16Array(SIZE * SIZE), arm = new Uint8Array(SIZE * SIZE);
-  for (const { head, arm: sleeve, p, t: [[ax, ay], [bx, by], [cx, cy]] } of tris) {
+/* לכל נקודה בתמונת הבגד: איפה היא על הגוף (בעשיריות מילימטר), ואם היא שרוול, חזה או גב */
+const ARM = 1, FRONT = 2, BACK = 4;
+function bodyMap(tris, center, open) {
+  const at = new Int16Array(SIZE * SIZE * 4);
+  for (const { region, head, arm, p, t: [[ax, ay], [bx, by], [cx, cy]] } of tris) {
     const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
     if (head || !det) continue;
+    const z = (p[0][2] + p[1][2] + p[2][2]) / 3;
+    const nz = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]);
+    const flags = (arm ? ARM : 0) | (region === SHIRT && z >= 0 && nz > 0 && !open ? FRONT : 0) | (region === SHIRT && z <= 0.02 && nz < 0 ? BACK : 0);
     for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy)) - 1); y <= Math.min(SIZE - 1, Math.max(ay, by, cy) + 1); y++)
       for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx)) - 1); x <= Math.min(SIZE - 1, Math.max(ax, bx, cx) + 1); x++) {
         const a = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det, b = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det, c = 1 - a - b;
         if (a < -0.03 || b < -0.03 || c < -0.03) continue;
-        const n = y * SIZE + x;
-        px[n] = (a * p[0][0] + b * p[1][0] + c * p[2][0]) * 1000;
-        py[n] = (a * p[0][1] + b * p[1][1] + c * p[2][1] - center) * 1000;
-        arm[n] = sleeve ? 1 : 0;
+        const n = (y * SIZE + x) * 4;
+        at[n] = (a * p[0][0] + b * p[1][0] + c * p[2][0]) * 1e4;
+        at[n + 1] = (a * p[0][1] + b * p[1][1] + c * p[2][1] - center) * 1e4;
+        at[n + 2] = flags;
       }
   }
-  return { px, py, arm };
+  return at;
 }
 
 /* בדמות הראשונה מדדנו ביד איפה כל בגד בתמונה (בגודל 800), וזה מדויק יותר */
@@ -515,25 +545,6 @@ function hairMap(data) {
   }
   return { weight, around };
 }
-function dye(d, i, color, around, weight, darkest = 0.4) {        // צבע חדש, עם קווי השערות של התמונה המקורית
-  const k = Math.min(1.75, Math.max(darkest, 0.3 + 0.7 * (d[i] + d[i + 1] + d[i + 2]) / 3 / (around + 4)));
-  for (let c = 0; c < 3; c++) d[i + c] += (color[c] * k - d[i + c]) * weight;
-}
-
-/* מסכה: בד שנצבע על הפנים עצמן, ולכן זז איתן. מחזיר צבע, או null איפה שרואים עור */
-function maskAt(kind, x, y) {
-  if ((x < 0.19 && y > 0.58) || (x < 0.38 && y > 0.8)) return null;            // שם שמורות העיניים והפה
-  const side = Math.abs(x - 0.5);
-  if (kind === "גרב") {
-    const eyes = (side / 0.135) ** 4 + ((y - 0.268) / 0.036) ** 4;
-    return eyes < 1 ? null : eyes < 1.5 ? [44, 44, 50] : [22, 22, 26];
-  }
-  const edge = 0.312 + 0.12 * smooth(0.13, 0.22, side) + 0.012 * smooth(0, 0.05, side);   // מעל האף, ומתחת לאוזניים
-  if (y < edge) return null;
-  if (kind === "שחורה") return y < edge + 0.006 ? [48, 48, 54] : [22, 22, 26];
-  return rgb(Math.floor((y - edge) / 0.03) % 2 ? second : main);
-}
-
 /* מפרידים עור מבד, ומחליטים אם אזור המותן הוא חולצה או מכנסיים */
 function refine(data, map, covered, neck) {   // covered: שרוולים ומכנסיים ארוכים, רק בצוואר (neck) יש עור לשמור עליו
   const skin = average(data, map, HAND), shirt = average(data, map, SHIRT), pants = average(data, map, PANTS);
@@ -551,108 +562,147 @@ function refine(data, map, covered, neck) {   // covered: שרוולים ומכ�
   return lightness(data, map);
 }
 
-/* איפה בתמונה נמצאים החזה והגב, ובאיזה כיוון לכתוב שם */
-function printSpot(tris, height, front) {
-  let best = null, score = Infinity;
-  for (const tri of tris) {
-    if (tri.region !== SHIRT) continue;
-    const c = [0, 1, 2].map(k => (tri.p[0][k] + tri.p[1][k] + tri.p[2][k]) / 3);
-    const d = Math.hypot(c[0], c[1] - height * (front ? 0.72 : 0.75));
-    if (d < 0.09 && (front ? c[2] > 0 : c[2] < 0)) {
-      const s = d - (front ? c[2] : -c[2]);               // המשולש החיצוני ביותר
-      if (s < score) { score = s; best = tri; }
-    }
+/* ---------- צביעה בכרטיס המסך: כל החלפה מיידית, והבד מצויר ב־4096 נקודות ---------- */
+const GLSL = `
+precision highp float; precision highp int; precision highp isampler2D;
+in vec2 vUv; out vec4 color;
+const float SIZE = ${SIZE}.;
+float grey(vec3 c) { return (c.r + c.g + c.b) / 3.; }
+vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
+vec3 dye(vec3 c, vec3 tint, float around, float darkest) { return tint * clamp(.3 + .7 * grey(c) / (around + .016), darkest, 1.75); }
+`;
+const layerScene = new THREE.Scene(), layerCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const layerQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); layerQuad.frustumCulled = false; layerScene.add(layerQuad);
+function layer(size, uniforms, code) {             // תמונה שכרטיס המסך מצייר לתוכה
+  const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, encoding: THREE.sRGBEncoding, generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: renderer.capabilities.getMaxAnisotropy() });
+  const material = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
+    uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])),
+    vertexShader: "out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: GLSL + code });
+  let last = "";
+  return { texture: target.texture, paint(key, values) {
+    if (key === last) return;                        // לא השתנה כלום בשכבה הזאת
+    last = key;
+    for (const k in values) material.uniforms[k].value = values[k];
+    layerQuad.material = material;
+    renderer.setRenderTarget(target); renderer.render(layerScene, layerCamera); renderer.setRenderTarget(null);
+  } };
+}
+const V = () => new THREE.Vector3();
+const bodyLayer = layer(4096, { uBody: null, uMask: null, uAt: null, uArt: null, uTone: V(), uShirt: [V(), V(), V()], uPants: V(), uShoes: V(), uLight: V(), uDesign: 0, uFront: V(), uBack: V() }, `
+uniform sampler2D uBody, uMask, uArt; uniform isampler2D uAt;
+uniform vec3 uTone, uShirt[3], uPants, uShoes, uLight, uFront, uBack; uniform int uDesign;
+int camo(float x, float y) {
+  float n = sin(x * 31. + sin(y * 23.) * 1.7) + sin(y * 37. + sin(x * 27.) * 1.9);
+  return n > .75 ? 1 : n < -.8 ? 2 : 0;
+}
+int pattern(float x, float y, bool arm) {
+  ${Object.values(DESIGNS).map((d, i) => `if (uDesign == ${i}) return ${d.gl};`).join("\n  ")}
+  return 0;
+}
+vec4 art(vec2 p, vec3 place, float side, float lod) {     // place: מרכז וגודל במטרים
+  if (place.z <= 0.) return vec4(0.);
+  vec2 q = vec2((p.x - place.x) * side, place.y - p.y) / place.z + .5;
+  if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return vec4(0.);
+  return textureLod(uArt, q, lod);
+}
+void main() {
+  vec2 uv = vec2(vUv.x, 1. - vUv.y), st = uv * SIZE - .5;
+  vec3 src = texture(uBody, uv).rgb; vec4 m = texture(uMask, uv);
+  ivec4 here = texelFetch(uAt, clamp(ivec2(uv * SIZE), ivec2(0), ivec2(SIZE) - 1), 0);
+  vec2 p = vec2(0.); float total = 0.;                    // מיקום חלק בין הנקודות, בלי לערבב חלקי בד שונים
+  for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+    ivec4 near = texelFetch(uAt, clamp(ivec2(floor(st)) + ivec2(i, j), ivec2(0), ivec2(SIZE) - 1), 0);
+    vec2 f = abs(vec2(1 - i, 1 - j) - fract(st));
+    if (distance(vec2(near.xy), vec2(here.xy)) < 150.) { p += vec2(near.xy) * f.x * f.y; total += f.x * f.y; }
   }
-  if (!best) return null;
-  const side = front ? 1 : -1;                            // מאחור ימין ושמאל מתהפכים
-  const [p0, p1, p2] = best.p, [t0, t1, t2] = best.t;
-  const x1 = (p1[0] - p0[0]) * side, y1 = p1[1] - p0[1], x2 = (p2[0] - p0[0]) * side, y2 = p2[1] - p0[1];
-  const det = x1 * y2 - x2 * y1;
-  if (Math.abs(det) < 1e-9) return null;
-  const right = [0, 1].map(k => ((t1[k] - t0[k]) * y2 - (t2[k] - t0[k]) * y1) / det);
-  const up = [0, 1].map(k => ((t2[k] - t0[k]) * x1 - (t1[k] - t0[k]) * x2) / det);
-  const center = [0, 1].map(k => (t0[k] + t1[k] + t2[k]) / 3);
-  return { center, right, down: [-up[0], -up[1]] };
+  p = (total > 0. ? p / total : vec2(here.xy)) / 1e4;
+  float step_ = max(length(dFdx(p)), length(dFdy(p))) * float(textureSize(uArt, 0).x);
+  float lum = grey(src);
+  vec3 cloth = uShirt[pattern(p.x, p.y, (here.z & 1) != 0)] * clamp(.55 + .45 * lum / uLight.x, .82, 1.1);
+  vec4 a = vec4(0.);
+  if ((here.z & 4) != 0) a = art(p, uBack, -1., clamp(log2(step_ / max(uBack.z, .01)), 0., 4.));
+  else if ((here.z & 2) != 0) a = art(p, uFront, 1., clamp(log2(step_ / max(uFront.z, .01)), 0., 5.));
+  cloth = a.rgb + cloth * (1. - a.a);
+  vec3 c = src * uTone * max(0., 1. - m.r - m.g - m.b) + cloth * m.r
+    + uPants * min(1.3, .35 + .65 * lum / uLight.y) * m.g + uShoes * min(1.3, .35 + .65 * lum / uLight.z) * m.b;
+  color = vec4(toLinear(clamp(c, 0., 1.)), 1.);
+}`);
+const headLayer = layer(4096, { uHead: null, uHair: null, uTone: V(), uTint: V(), uDye: false, uKind: 0, uMain: V(), uSecond: V() }, `
+uniform sampler2D uHead, uHair; uniform vec3 uTone, uTint, uMain, uSecond; uniform bool uDye; uniform int uKind;
+vec4 veil(vec2 q) {                                       // מסכה: בד שנצבע על הפנים עצמן, ולכן זז איתן
+  if (uKind == 0 || (q.x < .19 && q.y > .58) || (q.x < .38 && q.y > .8)) return vec4(0.);   // שם שמורות העיניים והפה
+  float side = abs(q.x - .5);
+  if (uKind == 3) {                                       // גרב
+    float eyes = pow(side / .135, 4.) + pow((q.y - .268) / .036, 4.);
+    return vec4(eyes < 1.5 ? vec3(.17, .17, .2) : vec3(.086, .086, .1), smoothstep(.97, 1.03, eyes));
+  }
+  float edge = .312 + .12 * smoothstep(.13, .22, side) + .012 * smoothstep(0., .05, side);   // מעל האף, ומתחת לאוזניים
+  vec3 c = uKind == 1 ? (q.y < edge + .006 ? vec3(.19, .19, .21) : vec3(.086, .086, .1)) : mod(floor((q.y - edge) / .03), 2.) > .5 ? uSecond : uMain;
+  return vec4(c, smoothstep(edge - .0005, edge + .0005, q.y));
+}
+void main() {
+  vec2 uv = vec2(vUv.x, 1. - vUv.y);
+  vec3 c = texture(uHead, uv).rgb; vec2 hair = texture(uHair, uv).rg;     // כמה זה שיער, וכמה בהירה הסביבה
+  c *= mix(uTone, vec3(1.), hair.r);
+  if (uDye) c = mix(c, dye(c, uTint, hair.g, .4), hair.r);
+  vec4 v = veil(uv);
+  c = mix(c, v.rgb * (mod(floor(uv.y * SIZE), 6.) < 2. ? .86 : 1.), v.a);
+  color = vec4(toLinear(clamp(c, 0., 1.)), 1.);
+}`);
+const strandLayer = layer(2048, { uHair: null, uTint: V(), uDye: false, uAround: 0.2 }, `
+uniform sampler2D uHair; uniform vec3 uTint; uniform bool uDye; uniform float uAround;
+void main() {
+  vec4 c = texture(uHair, vec2(vUv.x, 1. - vUv.y));
+  color = vec4(toLinear(clamp(uDye ? dye(c.rgb, uTint, uAround, .78) : c.rgb, 0., 1.)), c.a);
+}`);
+function rawTexture(data, format = THREE.RGBAFormat, type = THREE.UnsignedByteType) {
+  const t = new THREE.DataTexture(data, SIZE, SIZE, format, type);
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  return t;
 }
 
-/* לכל נקודה בחולצה: איפה היא על הגוף. כך ההדפס יושב ישר, בלי להימרח על הכתפיים */
-function projection(tris, front, width, center) {
-  const texel = [], at = [];
-  for (const { region, p, t: [[ax, ay], [bx, by], [cx, cy]] } of tris) {
-    const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-    const z = (p[0][2] + p[1][2] + p[2][2]) / 3;
-    const nz = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]);
-    if (region !== SHIRT || !det || (front ? z < 0 || nz <= 0 : z > 0.02 || nz >= 0) || p.every(v => Math.abs(v[0]) > width / 2)) continue;
-    for (let y = Math.floor(Math.min(ay, by, cy)); y <= Math.max(ay, by, cy); y++)
-      for (let x = Math.floor(Math.min(ax, bx, cx)); x <= Math.max(ax, bx, cx); x++) {
-        const a = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det, b = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det, c = 1 - a - b;
-        if (a < -0.02 || b < -0.02 || c < -0.02) continue;
-        const u = ((a * p[0][0] + b * p[1][0] + c * p[2][0]) * (front ? 1 : -1)) / width + 0.5;
-        const v = (center - (a * p[0][1] + b * p[1][1] + c * p[2][1])) / width + 0.5;
-        if (u >= 0 && u < 1 && v >= 0 && v < 1) { texel.push(y * SIZE + x); at.push(u, v); }
-      }
+let artTexture = null, artKey = null;
+function artwork(textColor) {                       // הסמל, או רק השם כשבוחרים "בלי"
+  const picture = badge(), name = look.print.trim();
+  const key = logo ? "file" + look.logo.length + look.logo.slice(-40) : picture ? badgeKey : name + textColor;
+  if (key !== artKey) {
+    const c = document.createElement("canvas"); c.width = c.height = 2048;
+    const g = c.getContext("2d");
+    if (picture) {
+      const k = 2048 / Math.max(picture.width, picture.height);
+      g.drawImage(picture, (2048 - picture.width * k) / 2, (2048 - picture.height * k) / 2, picture.width * k, picture.height * k);
+    } else {
+      g.fillStyle = textColor; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "rtl"; g.font = "900 460px Arial";
+      g.fillText(name, 1024, 1024, 2000);
+    }
+    artTexture?.dispose();
+    artTexture = new THREE.CanvasTexture(c); artTexture.flipY = false; artTexture.premultiplyAlpha = true;
+    artTexture.minFilter = THREE.LinearMipmapLinearFilter; artKey = key;
   }
-  return { texel, at };
-}
-function stamp(d, art, spot) {
-  const { data, width, height } = art, { texel, at } = spot;
-  for (let k = 0; k < texel.length; k++) {
-    const i = texel[k] * 4, j = ((at[k * 2 + 1] * height | 0) * width + (at[k * 2] * width | 0)) * 4, a = data[j + 3] / 255;
-    if (!a) continue;
-    for (let c = 0; c < 3; c++) d[i + c] += (data[j + c] - d[i + c]) * a;
-  }
+  return { texture: artTexture, picture: !!picture, key };
 }
 
 function dress() {
   if (!now) return;
-  const { original, canvas, texture, map, light, spots, headArea, lashes, model, base, glasses, body } = now;
-  const tone = SKIN[look.skin] || SKIN["טבעי"], hairColor = HAIR[look.hairColor];
-  const image = new ImageData(new Uint8ClampedArray(original.data), SIZE, SIZE), d = image.data;
-  const design = DESIGNS[look.design], cloths = design.colors.map(rgb), colors = [null, cloths[0], rgb(look.pants), rgb(look.shoes)];
-  for (let n = 0; n < map.length; n++) {
-    const region = map[n];
-    if (!region) {                                  // מה שלא בגד הוא עור
-      d[n * 4] *= tone[0]; d[n * 4 + 1] *= tone[1]; d[n * 4 + 2] *= tone[2];
-      continue;
-    }
-    const i = n * 4, lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
-    let color = colors[region];
-    if (region === SHIRT && cloths.length > 1) color = cloths[design.at(body.px[n] / 1000, body.py[n] / 1000, body.arm[n])];
-    // בחולצה מחלקים את הבהירות פחות בחדות, כדי שלא יישארו הדוגמאות המקוריות
-    const ratio = lum / (light[region] || 128);
-    const k = region === SHIRT ? Math.min(1.1, Math.max(0.82, 0.55 + 0.45 * ratio)) : Math.min(1.3, 0.35 + 0.65 * ratio);
-    d[i] = color[0] * k; d[i + 1] = color[1] * k; d[i + 2] = color[2] * k;
-  }
-  const picture = badge();                          // קובץ שהעלית קודם לסמל שלנו
-  if (picture) {
-    const flat = document.createElement("canvas"); flat.width = flat.height = 1024;
-    const fx = flat.getContext("2d"), k = 1024 / Math.max(picture.width, picture.height);
-    fx.drawImage(picture, (1024 - picture.width * k) / 2, (1024 - picture.height * k) / 2, picture.width * k, picture.height * k);
-    const art = fx.getImageData(0, 0, 1024, 1024);
-    stamp(d, art, now.back);                        // גדול בגב
-    stamp(d, art, now.chest);                       // קטן בצד החזה
-  }
-  const g = canvas.getContext("2d");
-  g.putImageData(image, 0, 0);
-  const faceImage = new ImageData(new Uint8ClampedArray(headArea.original.data), SIZE, SIZE), f = faceImage.data;
-  const { weight, around } = headArea.hair, masked = look.mask !== "בלי";
-  for (let n = 0, i = 0; n < SIZE * SIZE; n++, i += 4) {
-    const w = weight[n];
-    for (let c = 0; c < 3; c++) f[i + c] *= 1 + (tone[c] - 1) * (1 - w);
-    if (hairColor && w) dye(f, i, hairColor, around[n], w);
-    const cloth = masked && maskAt(look.mask, (n % SIZE) / SIZE, (n / SIZE | 0) / SIZE);
-    if (cloth) {
-      const k = (n / SIZE | 0) % 6 < 2 ? 0.86 : 1;      // סריגה עדינה
-      f[i] = cloth[0] * k; f[i + 1] = cloth[1] * k; f[i + 2] = cloth[2] * k;
-    }
-  }
-  headArea.canvas.getContext("2d").putImageData(faceImage, 0, 0);
-  headArea.texture.needsUpdate = true;
+  const { id, skin, lashes, light, model, base, glasses } = now;
+  const vec = c => new THREE.Vector3(...c), share = hex => vec(rgb(hex).map(c => c / 255));
+  const tone = vec(SKIN[look.skin] || SKIN["טבעי"]), hair = HAIR[look.hairColor], tint = vec((hair || [0, 0, 0]).map(c => c / 255));
+  const { colors } = DESIGNS[look.design], bright = rgb(colors[0]).reduce((a, b) => a + b) > 450;
+  const art = artwork(bright ? "#151515" : "#ffffff"), up = 1.78 * 0.01;
+  bodyLayer.paint([id, look.skin, look.design, look.pants, look.shoes, art.key].join("|"), {
+    uBody: skin.body, uMask: skin.mask, uAt: skin.at, uArt: art.texture, uTone: tone, uDesign: Object.keys(DESIGNS).indexOf(look.design),
+    uShirt: [0, 1, 2].map(i => share(colors[i] || colors[0])), uPants: share(look.pants), uShoes: share(look.shoes),
+    uLight: vec([1, 2, 3].map(i => (light[i] || 128) / 255)),
+    uBack: art.picture ? vec([0, 0, 0.34]) : vec([0, 0.02, 0.3]),              // גדול בגב
+    uFront: art.picture ? vec([0.075, up, 0.11]) : vec([0, 0, 0.22])            // קטן בצד החזה
+  });
+  headLayer.paint([id, look.skin, look.hairColor, look.mask].join("|"), {
+    uHead: skin.head, uHair: skin.hair, uTone: tone, uTint: tint, uDye: !!hair,
+    uKind: Math.max(0, ["בלי", "שחורה", "בצבעי הקבוצה", "גרב"].indexOf(look.mask)), uMain: share(main), uSecond: share(second)
+  });
   if (lashes) {                                     // שכבת השיער השקופה
-    const layer = new ImageData(new Uint8ClampedArray(lashes.original.data), SIZE, SIZE);
-    if (hairColor) for (let i = 0; i < layer.data.length; i += 4) if (layer.data[i + 3]) dye(layer.data, i, hairColor, lashes.around, 1, 0.78);
-    lashes.canvas.getContext("2d").putImageData(layer, 0, 0);
-    lashes.texture.needsUpdate = true;
+    strandLayer.paint(id + look.hairColor, { uHair: lashes.texture, uTint: tint, uDye: !!hair, uAround: lashes.around / 255 });
     lashes.material.visible = look.mask !== "גרב" && !lashes.messy;   // הגרב מכסה את השיער
   }
   const tall = HEIGHT[look.height] || 1, wide = BUILD[look.build] || 1;
@@ -660,18 +710,6 @@ function dress() {
   glasses.group.visible = look.glasses === "ראייה" || look.glasses === "שמש";
   glasses.lens.opacity = look.glasses === "שמש" ? 0.92 : 0.12;
 
-  if (look.print.trim() && !picture) spots.forEach((spot, index) => {   // כשיש הדפס, השם כבר בתוכו
-    if (!spot) return;
-    const { center, right, down } = spot, width = index ? 0.3 : 0.22;   // רוחב הכיתוב במטרים
-    g.save();
-    g.setTransform(right[0] / 1000, right[1] / 1000, down[0] / 1000, down[1] / 1000, center[0], center[1]);
-    g.fillStyle = colors[SHIRT].reduce((a, b) => a + b) > 450 ? "#151515" : "#ffffff";
-    g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "rtl";
-    g.font = `900 ${index ? 70 : 48}px Arial`;            // היחידות כאן הן מילימטרים
-    g.fillText(look.print, 0, 0, width * 1000);
-    g.restore();
-  });
-  texture.needsUpdate = true;
   scarfMat.visible = look.scarf !== "בלי";
   if (scarfMat.visible) paintScarf(look.scarf);
   capGroup.visible = look.cap !== "בלי";
@@ -778,44 +816,37 @@ function play(name) {
 }
 document.querySelectorAll("#moves button[data-a]").forEach(b => b.onclick = () => play(b.dataset.a));
 
+const clips = {};                                        // התנועות משותפות לכל הדמויות, טוענים פעם אחת
+const motion = file => clips[file] || (clips[file] = fbx.loadAsync(DIR + file).then(f => f.animations[0], e => { delete clips[file]; throw e; }));
+const breath = () => new Promise(done => setTimeout(done));   // נותן למסך להמשיך לזוז בין שלבי הטעינה
 async function build(index) {
   const [folder, code] = CHARACTERS[index];
   const texture = (name, kind = "color") => tga.loadAsync(`${DIR}${code}_${name}_${kind}.tga`);
   const [model, idle, walk, cheer, body, face, hair, bodyDepth, faceDepth] = await Promise.all([
-    ...[`${folder}.fbx`, "m_idle_neutral_01.max.fbx", "m_walk_neutral.max.fbx", "m_cheer_03.max.fbx"].map(f => fbx.loadAsync(DIR + f)),
+    fbx.loadAsync(`${DIR}${folder}.fbx`), ...["m_idle_neutral_01.max.fbx", "m_walk_neutral.max.fbx", "m_cheer_03.max.fbx"].map(motion),
     texture("body"), texture("head"), index ? texture("opacity") : null,   // לדמות הראשונה לא הורדנו שכבת שיער
     texture("body", "normal"), texture("head", "normal")   // קמטים ועומק בבד ובעור
   ]);
   bodyDepth.anisotropy = faceDepth.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-  const canvas = document.createElement("canvas"); canvas.width = canvas.height = SIZE;
-  const g = canvas.getContext("2d", { willReadFrequently: true });
-  g.putImageData(new ImageData(new Uint8ClampedArray(body.image.data), SIZE, SIZE), 0, 0);
-  const original = g.getImageData(0, 0, SIZE, SIZE);
-  const sharp = renderer.capabilities.getMaxAnisotropy();
-  const painted = (source, context) => {          // עותק של התמונה שאפשר לצבוע עליו
-    const c = context ? context.canvas : document.createElement("canvas"); c.width = c.height = SIZE;
-    const cx = context || c.getContext("2d", { willReadFrequently: true });
-    cx.putImageData(new ImageData(new Uint8ClampedArray(source.image.data), SIZE, SIZE), 0, 0);
-    const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding; t.flipY = source.flipY; t.anisotropy = sharp;
-    return { canvas: c, texture: t, original: cx.getImageData(0, 0, SIZE, SIZE) };
-  };
-  const cloth = new THREE.CanvasTexture(canvas);
-  cloth.encoding = THREE.sRGBEncoding; cloth.flipY = body.flipY; cloth.anisotropy = sharp;
-  const headArea = painted(face), lashes = hair ? painted(hair) : null;
+  const original = body.image.data;
+  const lashes = hair ? { texture: rawTexture(hair.image.data) } : null;
+  await breath();
 
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
   const height = 1.78;
   model.scale.multiplyScalar(height / size.y);
   const tris = triangles(model);
-  headArea.hair = hairMap(headArea.original.data);
+  await breath();
+  const { weight, around } = hairMap(face.image.data), hairInfo = new Uint8Array(SIZE * SIZE * 2);
+  for (let n = 0; n < weight.length; n++) { hairInfo[n * 2] = weight[n] * 255; hairInfo[n * 2 + 1] = around[n]; }
+  await breath();
   if (lashes) {
-    let sum = 0, count = 0; const a = lashes.original.data;
+    let sum = 0, count = 0; const a = hair.image.data;
     for (let i = 0; i < a.length; i += 28) if (a[i + 3] > 100) { sum += a[i] + a[i + 1] + a[i + 2]; count++; }
     lashes.around = sum / 3 / (count || 1);
     lashes.messy = folder === "Male_Adult_02";           // אצלו הקווצות הנפרדות נראו כמו פסים, בלעדיהן השיער חלק
-    lashes.material = new THREE.MeshStandardMaterial({ map: lashes.texture, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
+    lashes.material = new THREE.MeshStandardMaterial({ map: strandLayer.texture, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
   }
   const long = folder === "Male_Adult_02" || folder === "Male_Adult_05";   // שרוולים ארוכים
   if (index) for (const t of tris) {
@@ -828,18 +859,26 @@ async function build(index) {
     }
     if (folder === "Male_Adult_05" && t.region === PANTS && Math.min(...t.p.map(v => v[1])) > height * 0.475) t.region = WAIST;   // הז'קט יורד מתחת למותן
   }
-  const map = index ? regionMap(tris) : measured(original.data);
+  const map = index ? regionMap(tris) : measured(original);
   const neckline = regionMap(tris.filter(t => t.region === SHIRT && !t.arm && t.p.every(v => v[1] > height * 0.76 && Math.abs(v[0]) < 0.1)));
-  const onBody = bodyMap(tris, height * 0.735);
-  if (index) for (let n = 0; n < map.length; n++) if (map[n] === SHOES && onBody.py[n] / 1000 + height * 0.735 > 0.09) map[n] = PANTS;   // שולי המכנסיים
-  const light = index ? refine(original.data, map, long, folder === "Male_Adult_02" ? neckline : null) : lightness(original.data, map);
+  await breath();
+  const onBody = bodyMap(tris, height * 0.735, folder === "Male_Adult_05");   // בחור 3: ז'קט פתוח, בלי סמל מקדימה
+  await breath();
+  if (index) for (let n = 0; n < map.length; n++) if (map[n] === SHOES && onBody[n * 4 + 1] / 1e4 + height * 0.735 > 0.09) map[n] = PANTS;   // שולי המכנסיים
+  const light = index ? refine(original, map, long, folder === "Male_Adult_02" ? neckline : null) : lightness(original, map);
+  const mask = new Uint8Array(SIZE * SIZE * 4);          // ערוץ לכל בגד
+  for (let n = 0; n < map.length; n++) if (map[n] >= SHIRT && map[n] <= SHOES) mask[n * 4 + map[n] - 1] = 255;
+  const at = rawTexture(onBody, THREE.RGBAIntegerFormat, THREE.ShortType);
+  at.internalFormat = "RGBA16I"; at.minFilter = at.magFilter = THREE.NearestFilter;
+  const skin = { body: rawTexture(original), mask: rawTexture(mask), at, head: rawTexture(face.image.data), hair: rawTexture(hairInfo, THREE.RGFormat) };
+  await breath();
 
   model.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = true; o.frustumCulled = false;
     const list = [].concat(o.material).map(m => {
       if (/opacity/i.test(m.name)) return lashes ? lashes.material : new THREE.MeshStandardMaterial({ visible: false });
-      const head = /head/i.test(m.name), tex = head ? headArea.texture : /body/i.test(m.name) ? cloth : null;
+      const head = /head/i.test(m.name), tex = head ? headLayer.texture : /body/i.test(m.name) ? bodyLayer.texture : null;
       return new THREE.MeshStandardMaterial({ map: tex, normalMap: tex ? (head ? faceDepth : bodyDepth) : null, roughness: head ? 0.62 : 0.8, visible: !!tex });
     });
     o.material = Array.isArray(o.material) ? list : list[0];
@@ -849,19 +888,41 @@ async function build(index) {
 
   const mixer = new THREE.AnimationMixer(model), acts = {};
   for (const [name, file] of Object.entries({ idle, walk, cheer })) {
-    const clip = file.animations[0];
+    const clip = file.clone();
     // רק חלקים שקיימים בדמות, ובלי תזוזה מהמקום
     clip.tracks = clip.tracks.filter(t => model.getObjectByName(THREE.PropertyBinding.parseTrackName(t.name).nodeName));
     for (const t of clip.tracks) if (t.name === "Bip01.position")
       for (let i = 0; i < t.values.length; i += 3) { t.values[i] = t.values[0]; t.values[i + 2] = t.values[2]; }
     acts[name] = mixer.clipAction(clip);
   }
-  const open = folder === "Male_Adult_05";         // וסט פתוח: בלי סמל מקדימה
-  const chest = open ? { texel: [], at: [] } : projection(tris.map(t => ({ ...t, p: t.p.map(v => [v[0] - 0.075, v[1], v[2]]) })), true, 0.11, height * 0.745);
-  const back = projection(tris, false, 0.34, height * 0.735);
-  return { chest, back, body: onBody, model, mixer, acts, extras, glasses, headArea, lashes, base: model.scale.x, original, canvas, texture: cloth, map, light, spots: [folder === "Male_Adult_05" ? null : printSpot(tris, height, true), printSpot(tris, height, false)] };
+  for (const t of [...Object.values(skin), bodyDepth, faceDepth, lashes?.texture]) if (t) { renderer.initTexture(t); await breath(); }   // שולח מראש לכרטיס המסך
+  model.visible = false;
+  return { id: index, skin, model, mixer, acts, extras, glasses, lashes, base: model.scale.x, light };
 }
 
+/* טוען את שאר הדמויות ברקע, כדי שגם ההחלפה ביניהן תהיה מיידית */
+let preloading = false;
+async function preload() {
+  if (preloading) return;
+  preloading = true;
+  for (let i = 0; i < CHARACTERS.length; i++) if (!loaded[i]) {
+    await new Promise(done => setTimeout(done, 300));
+    try { await (loaded[i] || (loaded[i] = build(i))); } catch (e) { console.error(e); delete loaded[i]; }
+  }
+  settle = 60;
+}
+function label() {
+  const c = renderer.domElement;
+  $("status").textContent = "גרור כדי לסובב" + (c.width * c.height > FULL * 0.95 ? " · 4K" : "");
+}
+let settle = 60, frames = 0, spent = 0;                  // בודק שהתנועה חלקה, ואם לא מוריד מעט את הרזולוציה
+function pace(dt) {
+  if (settle > 0 || document.hidden || dt > 0.25) { settle--; frames = spent = 0; return; }
+  frames++; spent += dt;
+  if (frames < 45) return;
+  if (spent / frames > 1 / 32 && quality > 0.3) { quality *= 0.75; resize(); label(); settle = 20; }
+  frames = spent = 0;
+}
 let wanted = 0;
 async function show(index) {
   wanted = index;
@@ -875,7 +936,8 @@ async function show(index) {
     dress();
     mixer.stopAllAction();
     play(current);
-    $("status").textContent = "גרור כדי לסובב";
+    label();
+    preload();
   } catch (e) {
     console.error(e);
     delete loaded[index];
@@ -900,7 +962,7 @@ function draw(dt) {
   camera.updateMatrixWorld();
   renderer.render(scene, camera);
 }
-renderer.setAnimationLoop(() => draw(Math.min(0.05, clock.getDelta())));
+renderer.setAnimationLoop(() => { const dt = clock.getDelta(); pace(dt); draw(Math.min(0.05, dt)); });
 </script>
 </body>
 </html>
