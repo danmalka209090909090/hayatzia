@@ -50,11 +50,11 @@ class Actor {
     if (nod) Q2.multiply(Q3.setFromAxisAngle(SIDE.set(Math.cos(this.root.rotation.y), 0, -Math.sin(this.root.rotation.y)), nod));
     this.head.quaternion.premultiply(parent).premultiply(Q2).premultiply(parent.invert());
     if (this.arm) pose(this.arms || (this.arms = armBones(this.person.model)), this.arm, (this.beat || 0) % 2, this.root.rotation.y);
-    if (this.jaw) { const loud = !this.talking && (this.arm || this.act === "cheer" || this.led) && typeof Sing !== "undefined" ? Sing.mouth() : 0; this.jaw.quaternion.copy(this.shut); if (this.talking) this.jaw.rotateZ(-JAW * Math.max(0, Math.sin(this.nod * 13) * 0.6 + Math.sin(this.nod * 7.7) * 0.5)); else if (loud) this.jaw.rotateZ(-WIDE * loud); }
+    if (this.jaw) { const loud = !this.talking && (this.arm || this.act === "cheer" || this.led) && typeof Sing !== "undefined" ? Sing.mouth() : 0; this.jaw.quaternion.copy(this.shut); if (this.person.masked) { /* מתחת לבד לא רואים */ } else if (this.talking) this.jaw.rotateZ(JAW * Math.max(0, Math.sin(this.nod * 13) * 0.6 + Math.sin(this.nod * 7.7) * 0.5)); else if (loud) this.jaw.rotateZ(WIDE * loud); }
     if (this.shape) { this.nose?.scale.setScalar(this.shape.nose); this.jaw?.scale.set(this.shape.jaw, 1, this.shape.jaw); this.head.scale.setScalar(this.shape.head); }
   }
 }
-const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(), JAW = 0.16, WIDE = 0.34;
+const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(), JAW = 0.09, WIDE = 0.27;
 
 /* כולם בנויים מהדמויות המציאותיות, אבל אף אחד לא מקבל את הדמות שהשחקן בחר */
 const others = CHARACTERS.map((c, i) => i).filter(i => i !== look.character);

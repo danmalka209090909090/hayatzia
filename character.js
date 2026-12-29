@@ -499,7 +499,7 @@ function paintPerson(person, look) {
   });
   return { tint, hair };
 }
-function outfit(person, look) {
+function outfit(person, look) { person.masked = !!look.mask && look.mask !== "בלי";
   const { id, lashes, model, base, glasses, layers } = person, { scarfMat, capGroup, capMat } = person.extras, { tint, hair } = paintPerson(person, look);
   if (lashes) {                                     // שכבת השיער השקופה
     layers.strands.paint(id + look.hairColor, { uHair: lashes.texture, uTint: tint, uDye: !!hair, uAround: lashes.around / 255 });

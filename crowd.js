@@ -48,13 +48,19 @@ function welded(g, group) {                              // מאחד נקודו�
   const geo = new THREE.BufferGeometry(); for (const a of names) geo.setAttribute(a, a === "skinIndex" ? new THREE.Uint16BufferAttribute(out[a], 4) : new THREE.Float32BufferAttribute(out[a], g.attributes[a].itemSize));
   geo.setIndex(index); return geo;
 }
+/* עם מסכה הפה נשאר סגור: עצמות הלסת זזות בדיוק כמו הראש */
+function masked_(rec) {
+  if (rec.shut) return rec.shut; const { data, width, height } = rec.moves.image, d = data.slice(), names = rec.bones, head = names.indexOf("Bip01_Head"); if (head < 0) return rec.moves;
+  names.forEach((n, b) => { if (/MJaw|MouthBottom|BottomLip|Tongue/.test(n)) for (let r = 0; r < height; r++) d.copyWithin((r * width + b * 3) * 4, (r * width + head * 3) * 4, (r * width + head * 3 + 3) * 4); });
+  rec.shut = new THREE.DataTexture(d, width, height, THREE.RGBAFormat, THREE.FloatType); rec.shut.needsUpdate = true; return rec.shut;
+}
 const recorded = {};
 const record = index => recorded[index] || (recorded[index] = recordMoves(index));
 const recordMoves = async index => bakeMoves(await loadBase(index), MOVES, crowdFrame);
 /* מי ששר פותח את הפה, שתי הברות בכל פעימה. בגול הפה פתוח לגמרי */
 function sings_(model, name, beat) {
   const jaw = model.getObjectByName("Bip01_MJaw"); if (!jaw) return; const rest = jaw.userData.rest ||= jaw.quaternion.clone(); jaw.quaternion.copy(rest);
-  const wide = /^(up|runUp|boo)/.test(name) ? 0.34 : /^(idle|sit|walk|run|head)/.test(name) ? 0 : 0.32 * Math.pow(Math.abs(Math.sin(beat * Math.PI * 2)), 0.7) * [1, 0.6, 0.85, 0.5, 1, 0.7, 1, 0.9][Math.floor(beat * 2) % 8]; if (wide) jaw.rotateZ(-wide);
+  const wide = /^(up|runUp|boo)/.test(name) ? 0.32 : /^(idle|sit|walk|run|head)/.test(name) ? 0 : 0.26 * Math.pow(Math.abs(Math.sin(beat * Math.PI * 2)), 0.7) * [1, 0.6, 0.85, 0.5, 1, 0.7, 1, 0.9][Math.floor(beat * 2) % 8]; if (wide) jaw.rotateZ(wide);
 }
 /* איך עומד אדם בקהל בתמונה אחת של תנועה */
 function crowdFrame(name, i, n, { act, mixer, model, arms }) {
@@ -88,7 +94,7 @@ async function bakeMoves(base, table, frame_) {
   const parts = [], mats = [].concat(mesh.material), g = mesh.geometry;
   const join = list => { const all = list.map(x => welded(g, x)); return all.length === 1 ? all[0] : fuse(all); };
   for (const kind of ["head", "body"]) { const groups = g.groups.filter(x => new RegExp(kind, "i").test(mats[x.materialIndex].name)); if (groups.length) parts.push({ kind, geo: join(groups) }); }
-  return { base, moves, hands, parts };
+  return { base, moves, hands, parts, bones: bones.map(b => b.name) };
 }
 function fuse(list) {
   const geo = new THREE.BufferGeometry(), index = []; let shift = 0;
@@ -116,7 +122,7 @@ vec3 objectNormal = normalize(mat3(body_) * normal);`)
 const CROWD = [];                                        // כל האנשים בקהל
 const flock = [];
 async function dressFlock(index, look, count, detail = 1024) {
-  const { base, moves, hands, parts } = await record(index), layers = makeLayers(detail, detail, 64);
+  const rec = await record(index), { base, hands, parts } = rec, moves = look.mask && look.mask !== "בלי" ? masked_(rec) : rec.moves, layers = makeLayers(detail, detail, 64);
   paintPerson({ id: index, skin: base.skin, light: base.light, layers }, look);
   const group = { index, layers, hands, people: [], meshes: [], move: new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3) }; group.move.setUsage(THREE.DynamicDrawUsage);
   for (const { kind, geo } of parts) {
