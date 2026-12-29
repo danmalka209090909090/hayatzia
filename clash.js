@@ -215,8 +215,9 @@ const CLASH = (() => {
     for (const p of CROWD) if (p.fan && !p.clash && Math.abs(p.z - tug.z - 1.6) < 3 && p.x * side > -1.2) { p.x -= side * dt * 2.6; }   // מפנים מקום
     if (tug.lock) { man.x = tug.x - side * tug.v * 1.1 + Math.sin(tug.time * 9) * 0.05; man.z = tug.z; man.yaw = side * Math.PI / 2; act_(man, "headStand"); gang.forEach((p, i) => { const tx = man.x - side * (0.62 + (i >> 1) * 0.5), tz = man.z + (i % 2 ? 0.42 : -0.42) + (i >> 1) * 0.12; p.x += (tx - p.x) * Math.min(1, dt * 6); p.z += (tz - p.z) * Math.min(1, dt * 6); p.y = 0; p.yaw = side * Math.PI / 2; act_(p, "shoveStand"); }); riot.slice(0, 2).forEach((p, i) => { p.tx = p.x = man.x + side * 0.66; p.tz = p.z = man.z + (i ? 0.36 : -0.36); p.yaw = p.face_ = -side * Math.PI / 2; p.beat_ = true; }); }
   }
+  let snatched = false;
   async function snatch() {
-    const side = Math.random() < 0.5 ? -1 : 1, pool = mix(CROWD.filter(p => p.fan && !p.job && !p.hidden && Math.sign(p.ox) === side && p.oz > 2 && p.oz < 9)); const man = pool[0]; if (!man) return;
+    if (on || snatched) return; snatched = true; const side = Math.random() < 0.5 ? -1 : 1, pool = mix(CROWD.filter(p => p.fan && !p.job && !p.hidden && Math.sign(p.ox) === side && p.oz > 2 && p.oz < 9)); const man = pool[0]; if (!man) return;
     man.job = "flare"; burn(out => handOf(man, 0, out), 8); hiss(8); add("mood", 8); await wait(6500); on = true; phase = "snatch"; going = false; man.job = null; Sing.tape(null, -1); $("song").hidden = $("drum").hidden = true; whistle();
     const x = side * 3.3, z = man.z; Object.assign(tug, { v: 0.1, power: 0, play: false, lock: false, man, side, x, z, time: 0, gang: [], help: stats.loyalty / 900, force: 0.17 + stats.heat / 900 + Math.random() * 0.12 });
     riot.forEach((p, i) => Object.assign(p, { hidden: false, x: side * (6.6 + i * 0.2), z: z + 5 + i * 0.9, yaw: Math.PI, tx: side * (4.0 + (i > 1 ? 0.25 : 0)), tz: z + (i < 2 ? i * 0.75 - 0.36 : i * 0.8 - 0.6), face_: -side * Math.PI / 2, pacev: 2.9, prey: null, beat_: false }));
