@@ -57,6 +57,7 @@
 <script src="orgs.js"></script>
 <script src="character.js"></script>
 <script src="world.js"></script>
+<script src="voice.js"></script>
 <script src="people.js"></script>
 <script src="street.js"></script>
 <script src="crowd.js"></script>
@@ -285,7 +286,7 @@ function count(ok) { const c = S.count; if (!c) return; c.left--; if (ok) c.hits
 
 /* ---------- שיחות תוך כדי צעדה ---------- */
 let noticeT = 0;
-function notice(who, text, seconds = 5.5) { if (mode === "talk") return; const b = document.createElement("b"), s = document.createElement("span"); b.textContent = who.name; s.textContent = text; $("line").replaceChildren(b, s); $("answers").replaceChildren(); $("talk").hidden = false; noticeT = seconds; babble(who); }
+function notice(who, text, seconds = 5.5) { if (mode === "talk") return; const b = document.createElement("b"), s = document.createElement("span"); b.textContent = who.name; s.textContent = text; $("line").replaceChildren(b, s); $("answers").replaceChildren(); $("talk").hidden = false; noticeT = seconds; const v = VOICE.say(who, text); if (!v) babble(who); else { if (who.root) who.talking = 1; v.length.then(s => { if (s > noticeT - 0.6) noticeT = s + 0.8; }); v.over.then(() => { if (who.root) who.talking = 0; }); } }
 const until = async test => { while (!test() && !finished) await wait(120); };
 let meeting_ = null;
 function meet(thing, text, seconds, action) { goal(text, thing); wish = 0.55; return new Promise(done => { meeting_ = { thing, action, left: seconds, done: ok => { meeting_ = null; wish = 1; goalTarget = null; if (!ok) free(); done(ok); } }; }); }

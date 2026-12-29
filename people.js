@@ -50,7 +50,7 @@ class Actor {
     if (nod) Q2.multiply(Q3.setFromAxisAngle(SIDE.set(Math.cos(this.root.rotation.y), 0, -Math.sin(this.root.rotation.y)), nod));
     this.head.quaternion.premultiply(parent).premultiply(Q2).premultiply(parent.invert());
     if (this.arm) pose(this.arms || (this.arms = armBones(this.person.model)), this.arm, (this.beat || 0) % 2, this.root.rotation.y);
-    if (this.jaw) { const loud = !this.talking && (this.arm || this.act === "cheer" || this.led) && typeof Sing !== "undefined" ? Sing.mouth() : 0; this.jaw.quaternion.copy(this.shut); if (this.person.masked) { /* מתחת לבד לא רואים */ } else if (this.talking) this.jaw.rotateZ(JAW * Math.max(0, Math.sin(this.nod * 13) * 0.6 + Math.sin(this.nod * 7.7) * 0.5)); else if (loud) this.jaw.rotateZ(WIDE * loud); }
+    if (this.jaw) { const loud = !this.talking && (this.arm || this.act === "cheer" || this.led) && typeof Sing !== "undefined" ? Sing.mouth() : 0; this.jaw.quaternion.copy(this.shut); if (this.person.masked) { /* מתחת לבד לא רואים */ } else if (this.talking) this.jaw.rotateZ(JAW * (VOICE.mouth() ?? Math.max(0, Math.sin(this.nod * 13) * 0.6 + Math.sin(this.nod * 7.7) * 0.5))); else if (loud) this.jaw.rotateZ(WIDE * loud); }
     if (this.shape) { this.nose?.scale.setScalar(this.shape.nose); this.jaw?.scale.set(this.shape.jaw, 1, this.shape.jaw); this.head.scale.setScalar(this.shape.head); }
   }
 }
@@ -85,19 +85,24 @@ async function say(who, text) {
   const line = $("line"), b = document.createElement("b"), span = document.createElement("span"), more = document.createElement("small");
   b.textContent = who.name; more.textContent = DEVICE.touch ? "לחיצה להמשך" : "לחיצה או רווח להמשך"; line.replaceChildren(b, span);
   if (speaking) speaking.talking = 0;
-  speaking = who; who.talking = 1; babble(who);
+  speaking = who; who.talking = 1; let step = 24; const voice = VOICE.say(who, text); if (!voice) babble(who); else voice.length.then(s => { if (s) step = Math.max(12, Math.min(95, s * 820 / text.length)); else babble(who); });   // הכתב רץ יחד עם הקול
   let skip = false; advance = () => { skip = true; };
-  for (let i = 1; i <= text.length && !skip; i++) { span.textContent = text.slice(0, i); await wait(24); }
-  span.textContent = text; who.talking = 0; line.append(more);
-  await new Promise(done => { advance = done; }); advance = null;
+  for (let i = 1; i <= text.length && !skip; i++) { span.textContent = text.slice(0, i); await wait(step); }
+  span.textContent = text; if (voice) voice.over.then(() => { if (speaking === who && span.isConnected) who.talking = 0; }); else who.talking = 0; line.append(more);
+  await new Promise(done => { advance = done; }); advance = null; who.talking = 0; VOICE.stop();
 }
-function ask(options) {                                  // שתי תשובות לכל היותר, במילים של השחקן
+function ask(options, now = false) {                                  // שתי תשובות לכל היותר, במילים של השחקן
+  if (me) VOICE.warm({ id: "me" }, options);
   return new Promise(done => {
     $("answers").replaceChildren(...options.map((text, i) => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = text;
-      b.onclick = () => { $("answers").replaceChildren(); done(i); }; return b;
+      b.onclick = async () => { $("answers").replaceChildren(); const voice = VOICE.say({ id: "me" }, text); if (voice && !now) await mine(text, voice); done(i); }; return b;
     }));
   });
+}
+async function mine(text, voice) {                       // שומעים גם אותך. לחיצה מדלגת
+  const b = document.createElement("b"), span = document.createElement("span"); b.textContent = hero?.name || "אתה"; span.textContent = text.replace(/\s*\([^)]*\)/g, ""); $("line").replaceChildren(b, span); if (speaking) speaking.talking = 0; if (me) me.talking = 1;
+  await Promise.race([voice.over, wait(9000), new Promise(done => { advance = done; })]); advance = null; if (me) me.talking = 0; VOICE.stop();
 }
 /* ---------- שמות מעל הראש ---------- */
 const tags = new Map(), at = new THREE.Vector3();

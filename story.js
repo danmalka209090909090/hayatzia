@@ -31,7 +31,7 @@ function context() { const m = Season.next(), last = lastGame(); c = { m, last, 
 
 /* ---------- כלים לסצנות ---------- */
 const P = id => people[id], here = id => P(id) && !P(id).gone;
-const says = (id, ...lines) => lines.reduce((p, t) => p.then(() => say(P(id), t)), Promise.resolve());
+const says = (id, ...lines) => (VOICE.warm(P(id), lines), lines.reduce((p, t) => p.then(() => say(P(id), t)), Promise.resolve()));
 const choose = (...options) => ask(options);
 const message = (who, text) => { st.msgs.unshift({ who, text }); st.msgs.length = Math.min(30, st.msgs.length); st.unread = (st.unread || 0) + 1; badge(); };
 let noteT = 0;

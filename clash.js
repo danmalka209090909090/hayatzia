@@ -165,7 +165,7 @@ const CLASH = (() => {
   const seat_ = new THREE.Vector3();
 
   /* ---------- הסיפור ---------- */
-  const quick = (who, text, options, seconds) => new Promise(done => { mode = "talk"; keys.clear(); me.path = []; const b = document.createElement("b"), s = document.createElement("span"); b.textContent = who; s.textContent = text; $("line").replaceChildren(b, s); $("talk").hidden = false; let over = false; const end = i => { if (over) return; over = true; clearTimeout(t); $("answers").replaceChildren(); $("talk").hidden = true; mode = "walk"; done(i); }, t = setTimeout(() => end(options.length - 1), seconds * 1000); ask(options).then(end); });
+  const quick = (who, text, options, seconds) => new Promise(done => { mode = "talk"; keys.clear(); me.path = []; const b = document.createElement("b"), s = document.createElement("span"); b.textContent = who; s.textContent = text; $("line").replaceChildren(b, s); $("talk").hidden = false; let over = false; const end = i => { if (over) return; over = true; clearTimeout(t); $("answers").replaceChildren(); $("talk").hidden = true; mode = "walk"; done(i); }, t = setTimeout(() => end(options.length - 1), seconds * 1000); VOICE.say({ name: who }, text) || babble({ name: who }); ask(options, true).then(end); });
   const until_ = (f, most) => new Promise(done => { const t0 = clock; const i = setInterval(() => { if (f() || clock - t0 > most) { clearInterval(i); done(); } }, 100); });
   async function run() {
     if (on || result) return; const side = Math.random() < 0.5 ? -1 : 1, z0 = front - 15; on = true; going = false; S.done.includes("clash") || S.done.push("clash"); smash(); await wait(350); smash(); Sing.tape(null, -1); $("song").hidden = $("drum").hidden = true;

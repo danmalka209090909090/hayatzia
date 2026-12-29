@@ -127,9 +127,9 @@ function settleRoom(still = [], last = [], middle = [], root = scene) {   // sti
 }
 
 /* ---------- קול ---------- */
-let audio = null, master = null, noise = null, muted = false;
+let audio = null, master = null, noise = null, muted = false, ducked = false;           // ducked: מישהו מדבר, אז כל השאר נחלש
 const clockNow = () => audio ? audio.currentTime : performance.now() / 1000;
-function setVolume() { master?.gain.setTargetAtTime(muted ? 0 : 0.8, audio.currentTime, 0.05); }
+function setVolume() { master?.gain.setTargetAtTime(muted ? 0 : ducked ? 0.42 : 0.8, audio.currentTime, ducked ? 0.08 : 0.25); if (typeof VOICE !== "undefined") VOICE.sound(); }
 function startSound(ambience = () => {}) {
   if (audio) return;
   audio = new (window.AudioContext || window.webkitAudioContext)(); master = audio.createGain(); master.gain.value = 0.8; master.connect(audio.destination);
