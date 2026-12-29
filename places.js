@@ -3,7 +3,7 @@
    חומרים ורהיטים מצולמים מ־Poly Haven (CC0). שאר הדברים נבנים בקוד */
 "use strict";
 seed = 1 + Math.floor(Math.random() * 2e9);              // כל ביקור קצת אחר
-const ROOM = SITE.small ? { w: 7, d: 5.2, h: 2.9 } : { w: 12, d: 9, h: 3.1 }, BLOCKS = [], ITEMS = {}, DRUM = { hit: 0 }, LIVE = [], STILL = [], LOWLAST = [];
+const ROOM = SITE.room || (SITE.small ? { w: 7, d: 5.2, h: 2.9 } : { w: 12, d: 9, h: 3.1 }), BLOCKS = [], ITEMS = {}, DRUM = { hit: 0 }, LIVE = [], STILL = [], LOWLAST = [];
 const FX = { k: 1 };
 const col = hex => new THREE.Color(hex).convertSRGBToLinear(), block = (x, z, w, d = w, r = Math.max(w, d) * 1.7) => { BLOCKS.push([x, z, w, d]); if (r) under(x, z, r); };
 function item(id, name, labelText, mesh, x, y, z, height, extra) {
@@ -116,6 +116,7 @@ const SCENES = {
     for (let i = 0; i < 9; i++) put(tube(0.045, 0.055, 0.7, 8), LOG, 5.25 + (i % 3) * 0.12, 0.06 + Math.floor(i / 3) * 0.1, 0.55).rotation.x = Math.PI / 2; for (const s of [-1, 1]) { put(tube(0.02, 0.025, 2.5, 8), LOG, -5.6, 1.25, -3 + s * 1.1); } const fl = hang(-5.6, 1.72, -3, Math.PI / 2, 0.9); fl.castShadow = true; scene.add(new THREE.HemisphereLight(0x5f78b8, 0x33281c, 0.26)); lamp(-14, 13, -14, 0x8fa8e8, 210, 42, 0, 0, 0.5); FIRE_.light.castShadow = true; FIRE_.light.shadow.mapSize.set(1024, 1024); FIRE_.light.shadow.bias = -0.002; FIRE_.light.shadow.normalBias = 0.04; FIRE_.light.shadow.radius = 4; point(-3.4, 2.4, 1.6, 0xff9a58, 7, 7);
   },
   /* תא מעצר: שלושה קירות, ספסל ברזל, סורגים, ומסדרון עם שולחן של שוטר */
+  gate() { gateScene(); LIVE.push(liveGate); },
   cell() {
     scene.fog = new THREE.FogExp2(0x101315, 0.012); const CON = scanned("concrete_wall_007", { color: 0xc6d0d2, envMapIntensity: 0.6 }), FLOOR = scanned("hangar_concrete_floor", { color: 0xc2c6c4, roughness: 0.6, envMapIntensity: 0.8 }), PAINT = std({ color: 0x35524a, roughness: 0.55 }), H = 2.9, X = 3.5, Z = 2.6, FAR = -7.2;
     const wall = (w, x, z, ry) => { const m = put(real(new THREE.PlaneGeometry(w, H), 2.6), CON, x, H / 2, z); m.rotation.y = ry; m.castShadow = false; const p = put(new THREE.PlaneGeometry(w, 1.15), PAINT, x + Math.sin(ry) * 0.006, 0.575, z + Math.cos(ry) * 0.006); p.rotation.y = ry; p.castShadow = false; const l = put(new THREE.PlaneGeometry(w, 0.03), BLACK, x + Math.sin(ry) * 0.008, 1.16, z + Math.cos(ry) * 0.008); l.rotation.y = ry; l.castShadow = false; };
@@ -164,7 +165,7 @@ const SCENES = {
   }
 };
 const ALU_ = std({ color: 0xa9adb0, roughness: 0.42, metalness: 0.7 });
-renderer.toneMappingExposure = { store: 0.74, roof: 0.7, fire: 0.8, garage: 0.62, kiosk: 0.66, cell: 0.92 }[SITE_ID];
+renderer.toneMappingExposure = { store: 0.74, roof: 0.7, fire: 0.8, garage: 0.62, kiosk: 0.66, cell: 0.92, gate: 0.78 }[SITE_ID];
 SCENES[SITE_ID]();
 function lightFromRoom() {
   const hidden = scene.children.filter(o => o.isGroup && o.getObjectByName("Bip01")); hidden.forEach(o => { o.visible = false; }); renderer.shadowMap.needsUpdate = true;
@@ -182,6 +183,7 @@ function barSounds() {
   hum(300, 1.1, 0.03, 1.5, 0.45); hum(620, 1.6, 0.018, 2.4, 0.45);   // האנשים שלנו מדברים
   if (SITE_ID === "roof") { hum(190, 0.6, 0.07, 0.11, 0.6, "lowpass"); hum(900, 0.7, 0.02, 0.17, 0.8); now_(9, 22, () => tone(420, 0.012, 0.5, "triangle", 0, 400)); }
   if (SITE_ID === "fire") { now_(0.08, 0.7, () => noiseBurst(1800 + Math.random() * 2600, 2, 0.05 + Math.random() * 0.09, 0.03, "bandpass", 0.001)); if (["תל אביב", "חיפה", "נתניה"].includes(CITY[team])) hum(420, 0.4, 0.09, 0.13, 0.85, "lowpass"); else now_(0.5, 1.6, () => { for (let i = 0; i < 3; i++) tone(4300, 0.006, 0.05, "sine", i * 0.07); }); }
+  if (SITE_ID === "gate") { hum(260, 0.8, 0.07, 0.2, 0.5); hum(700, 1.2, 0.03, 0.5, 0.6); hum(130, 0.5, 0.06, 0.09, 0.7, "lowpass"); now_(7, 18, () => { for (let i = 0; i < 4; i++) thud(0.12, i * 0.28); }); now_(12, 30, () => whistle()); }
   if (SITE_ID === "cell") { hum(100, 6, 0.07, 0, 0, "bandpass"); now_(9, 22, () => { tone(190, 0.05, 0.5, "square", 0, 90); noiseBurst(900, 0.8, 0.08, 0.5, "bandpass", 0.02); }); }
   if (SITE_ID === "garage") { hum(100, 6, 0.09, 0, 0, "bandpass"); now_(3, 9, () => { tone(1500, 0.02, 0.12, "sine", 0, 900); tone(1500, 0.008, 0.2, "sine", 0.18, 900); }); }
   if (SITE_ID === "store") { hum(130, 3, 0.05); now_(0.3, 1.8, () => noiseBurst(1500 + Math.random() * 2000, 2, 0.025, 0.03, "bandpass", 0.001)); }

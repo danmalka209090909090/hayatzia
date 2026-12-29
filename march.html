@@ -383,7 +383,7 @@ function finish() {
   if (hero) try { localStorage.setItem(KEY, JSON.stringify({ ...hero, stats: keep, marches: { count: past.count + 1, big: BIG, recent: [...S.done, ...past.recent].slice(0, 5), songs: SET.map(s => s.name).slice(0, 3), friend: S.friend || past.friend || false } })); } catch { /* לא נשמר */ }
   $("coverTitle").textContent = "הגעתם לשער"; $("coverText").textContent = `${mood > 70 ? "כל הרחוב שמע אתכם." : mood > 40 ? "צעדה טובה. ביציע יהיה חזק יותר." : "היה שקט מדי. ששון שם לב."} שרת על הקצב ${S.hits} פעמים.`;
   $("coverHelp").textContent = "מאחורי השער כבר שומעים את התופים.";
-  $("enter").textContent = "נכנסים ליציע"; $("enter").onclick = () => { location.href = "match.html"; }; $("meters").hidden = true; $("cover").hidden = false;
+  $("enter").textContent = "לרחבת השער"; $("enter").onclick = () => { location.href = "bar.html?site=gate"; }; $("meters").hidden = true; $("cover").hidden = false;
 }
 
 /* ---------- הכול יחד ---------- */
@@ -392,7 +392,8 @@ function frame(dt) {
   if (!ready) { renderer.render(scene, camera); return; }
   PAD.show(mode === "walk"); const b = beatNow(); if (mode === "walk") walk(dt); else if (!me.path.length) me.moving = false;
   if (me.keep > 0) { me.keep -= dt; if (me.keep <= 0) { me.keep = 0; me.arm = me.always || null; } } else if (me.pumped > 0) { me.pumped -= dt; if (me.pumped <= 0) me.arm = me.always || null; }
-  near_ = [me, ...cast().filter(a => a.root.visible)]; const crowdFrom = near_; if (mode === "walk") near_ = [...near_, ...[1, 1.9, 2.8].map(d => ({ x: me.x - Math.sin(camYaw) * d, z: me.z - Math.cos(camYaw) * d }))]; march(dt); near_ = crowdFrom;   // משאירים פתח מאחוריך, כדי שתמיד תראה את עצמך me.root.position.y += ((Math.abs(me.x) > ROAD + 0.05 ? 0.14 : 0) - me.root.position.y) * Math.min(1, dt * 12);
+  near_ = [me, ...cast().filter(a => a.root.visible)]; const crowdFrom = near_; if (mode === "walk") near_ = [...near_, ...[1, 1.9, 2.8].map(d => ({ x: me.x - Math.sin(camYaw) * d, z: me.z - Math.cos(camYaw) * d }))]; march(dt); near_ = crowdFrom;   // משאירים פתח מאחוריך, כדי שתמיד תראה את עצמך
+  me.root.position.y += ((Math.abs(me.x) > ROAD + 0.05 ? 0.14 : 0) - me.root.position.y) * Math.min(1, dt * 12);
   for (const a of near_) { a.beat = b; a.update(dt); } film(dt); moveCrowd(dt, b); carry(dt); liveStreet(dt, mode === "cover" || shot ? camera.position.z : me.z); liveFlares(dt); music(dt);
   if (meeting_) { if (mode === "walk") meeting_.left -= dt; const close = Math.hypot(meeting_.thing.x - me.x, meeting_.thing.z - me.z) < 2.1; $("prompt").hidden = !close || mode !== "walk"; if (close) $("prompt").textContent = meeting_.action || `לדבר עם ${meeting_.thing.name}`; if (meeting_.left <= 0) meeting_.done(false); } else $("prompt").hidden = true;
   if (noticeT > 0) { noticeT -= dt; if (noticeT <= 0 && mode !== "talk") { $("talk").hidden = true; $("answers").replaceChildren(); } }

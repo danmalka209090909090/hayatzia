@@ -26,7 +26,7 @@ const PAD = { f: 0, s: 0, on: false, el: null, shown: false, show(want) {
 addEventListener("blur", () => PAD.stop());
 
 (() => {
-  const root = document.documentElement; root.dataset.device = DEVICE.kind; root.classList.toggle("touch", DEVICE.touch);
+  const root = document.documentElement; root.translate = false; root.dataset.device = DEVICE.kind; root.classList.toggle("touch", DEVICE.touch);
   /* מחשב עם מסך מגע: ברגע שנוגעים, הג'ויסטיק מופיע */
   addEventListener("pointerdown", e => { if (e.pointerType === "touch" && !DEVICE.touch) { DEVICE.touch = true; root.classList.add("touch"); } }, true);
   /* אצבע אחת מסתכלת. אצבע שנייה על המסך לא מקפיצה את המצלמה */

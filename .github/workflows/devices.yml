@@ -6,9 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  mac:
+  apple:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - run: sudo safaridriver --enable
@@ -17,26 +17,24 @@ jobs:
           printf '#!/bin/sh\necho "$1" > shot.txt\nfor i in $(seq 1 60); do [ -f shot.txt ] || exit 0; sleep 0.5; done\nexit 1\n' > shot.sh && chmod +x shot.sh
           node tests/devices.mjs mac './shot.sh {}' & T=$!
           sleep 2; node tests/safari.mjs & wait $T
-      - uses: actions/upload-artifact@v4
+      - name: iPhone
         if: always()
-        with: { name: mac, path: out }
-  iphone:
-    runs-on: macos-15
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
+        run: |
           ID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]" | head -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl list devices available | grep $ID
           xcrun simctl bootstatus $ID -b
           node tests/devices.mjs iphone "xcrun simctl io $ID screenshot {}" & T=$!
-          sleep 20; xcrun simctl openurl $ID http://localhost:8899/ || (sleep 30; xcrun simctl openurl $ID http://localhost:8899/)
+          sleep 5; xcrun simctl openurl $ID http://localhost:8899/ || (sleep 30; xcrun simctl openurl $ID http://localhost:8899/)
           wait $T
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: iphone, path: out }
+        with: { name: apple, path: out }
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1] }
+    env: { PART: "${{ matrix.part }}" }
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -54,4 +52,4 @@ jobs:
           script: bash tests/android.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: android, path: out }
+        with: { name: "android${{ matrix.part }}", path: out }

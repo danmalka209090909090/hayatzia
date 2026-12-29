@@ -62,13 +62,14 @@ async function beat(id, script, text, comes) {
   if (comes) {
     goal(text || `${a.name} בא אליך`, a);
     for (let i = 0; i < 4 && mode === "walk" && Math.hypot(a.x - me.x, a.z - me.z) > 1.6; i++) { const d = Math.atan2(a.x - me.x, a.z - me.z), spot = [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, 3.1].map(o => [me.x + Math.sin(d + o) * 1.15, me.z + Math.cos(d + o) * 1.15]).find(p => free(...p)); if (!spot) break; await Promise.race([a.goTo(...spot), wait(7000)]); }
-    if (mode === "walk" && Math.hypot(a.x - me.x, a.z - me.z) < 2.6) { a.path = []; await talk(a, script); save(); goal("הערב עוד ארוך. אפשר לדבר עם מי שרוצים"); return; }
+    if (mode === "walk" && Math.hypot(a.x - me.x, a.z - me.z) < 2.6) { a.path = []; await talk(a, script); save(); goal(SITE.event ? "יש עוד זמן עד השריקה. אפשר להסתובב" : "הערב עוד ארוך. אפשר לדבר עם מי שרוצים"); return; }
   }
-  goal(text || `${a.name} מחכה לך`, a); await new Promise(done => { waiting = { id, script, done }; }); save(); goal("הערב עוד ארוך. אפשר לדבר עם מי שרוצים");
+  goal(text || `${a.name} מחכה לך`, a); await new Promise(done => { waiting = { id, script, done }; }); save(); goal(SITE.event ? "יש עוד זמן עד השריקה. אפשר להסתובב" : "הערב עוד ארוך. אפשר לדבר עם מי שרוצים");
 }
 async function onTalk(a) {
   if (waiting?.id === a.id) { const w = waiting; waiting = null; await w.script(a); w.done(); return; }
   if (rich() && a.id === (here("nir") ? "nir" : "moti")) return desk(a.id);
+  if (SITE.event) return scene_.talk(a);
   if (SITE.small) return cellTalk(a);
   if (a.who) return says(a.id, fresh("crew" + a.who.name, a.who.talk || TALK));
   await smalltalk(a.id);
@@ -497,8 +498,9 @@ async function answerFor(r) {
 }
 
 /* ---------- תא המעצר: כמה דקות אמיתיות, שמתקצרות או מתארכות לפי מה שעושים ---------- */
-const COP = "new1", KID = "new2"; let mate_ = null;
+const COP = "new1", KID = "new2"; let mate_ = null, scene_ = null;
 function locked() {
+  if (SITE.event) { scene_ = { st, c, F, P, says, beat, add, can, pay, nis, remember, save, message, pick, fresh, free: free_, away: away_, put: put_, exit: () => leave?.() }; return gateNight(scene_).place(); }
   for (const id in people) away_(id, 3); mate_ = pick(["omer", "dudu", "roi"]); const cop = P(COP), kid = P(KID);
   outfit(cop.person, { ...plainLook, plain: true, colors: ["#b9c71c", "#1b2436", "#1b2436"], design: "שרוולים", pants: "#161c2b", shoes: "#101010", hairColor: "אפור" }); outfit(kid.person, { ...plainLook, design: "הקבוצתית", build: "רזה", scarf: main }); cop.name = "רס\"ב חזן"; kid.name = "איתי"; cop.who = kid.who = null;
   put_(COP, 0.5, -4.4, 0.3); put_(mate_, -1.9, 0.9, 2.2); put_(KID, 1.0, 0.9, -2.4); me.path = []; me.root.position.set(0.1, 0, -0.6); me.yaw = me.root.rotation.y = 0; camYaw = 0; if (!st.jail) { st.site = "bar"; save(); travel("bar.html"); }
@@ -557,7 +559,7 @@ async function move(to, why) {
   $("blackTitle").textContent = `עוברים אל ${SITES[to].name}`; $("blackSub").textContent = why; $("goal").hidden = $("prompt").hidden = true; $("black").classList.add("on"); await wait(2600); travel("bar.html"); await new Promise(() => {});
 }
 const remember_ = site => { st.places = [site, ...(st.places || [])].slice(0, 6); };
-const open_ = site => !SITES[site].small && !((st.shut?.[site] || 0) > st.turn) && !(site === "bar" && stats.heat > 62);
+const open_ = site => !SITES[site].small && !SITES[site].event && !((st.shut?.[site] || 0) > st.turn) && !(site === "bar" && stats.heat > 62);
 const shut = (site, n) => { (st.shut ??= {})[site] = st.turn + n; };
 const other = (...want) => mix(want).find(s => s !== SITE_ID && open_(s)) || mix(Object.keys(SITES)).find(s => s !== SITE_ID && open_(s)) || "bar";
 const TWISTS = {
@@ -692,11 +694,11 @@ async function decide() {
 /* הדלת: יוצאים */
 let leave = null;
 async function door() {
-  if (!leave) return; const { m } = c; mode = "talk"; keys.clear(); me.path = []; me.moving = false; $("talk").hidden = false; const b = document.createElement("b"), s = document.createElement("span"); b.textContent = "למחרת"; s.textContent = m.us ? `${m.ground} מחכה. כולם כבר בחוץ, עם הדגלים.` : `האוטובוס מניע. הדרך ל${m.ground}, מול ${c.them}.`; $("line").replaceChildren(b, s);
+  if (!leave) return; if (SITE.event) return talk(P("stranger"), onTalk); const { m } = c; mode = "talk"; keys.clear(); me.path = []; me.moving = false; $("talk").hidden = false; const b = document.createElement("b"), s = document.createElement("span"); b.textContent = "למחרת"; s.textContent = m.us ? `${m.ground} מחכה. כולם כבר בחוץ, עם הדגלים.` : `האוטובוס מניע. הדרך ל${m.ground}, מול ${c.them}.`; $("line").replaceChildren(b, s);
   const stay = SITE.tv ? "נשאר לראות פה, על המסך" : "נשאר לשמוע פה, ברדיו"; if (st.ban) s.textContent = "חתמת על הרחקה. המשחק הזה בלעדיך, או עם כובע ותפילה.";
   const i = await ask(st.ban ? ["כובע, משקפיים, ונכנס עם כולם (אסור)", stay, "עוד לא"] : m.us ? ["צועדים עם כולם לאצטדיון", "ישר ליציע", stay, "עוד לא"] : ["עולים לאוטובוס", stay, "עוד לא"]), go = m.us && !st.ban ? ["march", "match", "tv", ""][i] : ["match", "tv", ""][i]; $("talk").hidden = true; if (!go) { mode = "walk"; return; }
   const sneak = st.ban && go === "match"; st.ban = 0; if (sneak && Math.random() < 0.35) { leave = null; add("heat", 8); st.saw = st.plan?.key; Season.finish(m, Season.match(m).score); context(); return arrested("ban", "זיהו אותך בשער", "המאבטח הסתכל בתמונה, ובך, ובתמונה."); }
-  const l = leave; leave = null; if (go !== "tv") { st.saw = st.plan?.key; if (Math.random() < 0.6) st.site = other("bar", "kiosk", "fire", "roof"); } save(); if (go === "tv") { Season.finish(m, Season.match(m).score); save(); mode = "walk"; return l(); } mode = "scene"; $("black").classList.add("on"); $("blackTitle").textContent = m.us ? "יוצאים" : "על הכביש"; $("blackSub").textContent = ""; await wait(1000); location.href = go === "march" ? `march.html?match=${m.march}` : "match.html";
+  const l = leave; leave = null; if (go !== "tv") { st.saw = st.plan?.key; if (Math.random() < 0.6) st.site = other("bar", "kiosk", "fire", "roof"); } save(); if (go === "tv") { Season.finish(m, Season.match(m).score); save(); mode = "walk"; return l(); } mode = "scene"; $("black").classList.add("on"); $("blackTitle").textContent = m.us ? "יוצאים" : "על הכביש"; $("blackSub").textContent = ""; await wait(1000); location.href = go === "march" ? `march.html?match=${m.march}` : "bar.html?site=gate";
 }
 
 /* ---------- הטלפון ---------- */
@@ -709,11 +711,12 @@ function phone(on = $("phone").hidden) {
 function setup() {
   if (!Season.load(read(SAVE)?.[team])) Season.start(team);
   st = { v: 1, turn: 0, arc: {}, arcAt: {}, done: {}, recent: [], said: {}, msgs: [], facts: {}, book: [], stock: { scarf: 0, shirt: 0 }, price: { scarf: 40, shirt: 70 }, gear: {}, crew: [], later: [], members: 60, ...read(MINE)?.[team] }; F = st.facts; F.away ??= {}; Object.assign(stats, read(KEY)?.stats); delete stats.mood; context(); save(); badge(); showCash();
-  item("door", SITE.exit[0], SITE.exit[1], new THREE.Group(), -4.2, 1.1, 4.25, 2.35, { way: true });
+  item("door", SITE.exit[0], SITE.exit[1], new THREE.Group(), SITE.door?.[0] ?? -4.2, 1.1, SITE.door?.[1] ?? 4.25, 2.35, { way: true });
 }
-const title = () => (SITE.small ? ["תא המעצר", "שלושה קירות, סורגים, ומנורה שמהבהבת. כמה דקות, והן ארוכות."] : !F.opened ? ["סוף הקיץ", "עברו כמה חודשים מאז הערב הראשון שלך בבר. מחר מתחילה עונה חדשה."] : c.last && st.seen !== c.last.key ? ["אחרי המשחק", `${c.last.mine}:${c.last.his} נגד ${c.last.foe}. ${SITE.back}.`] : [SITE.name, c.m ? `${st.where?.site === SITE_ID ? st.where.why + " " : ""}מחר נגד ${c.foe}. ${c.m.label}.` : "העונה נגמרה."]);
+const title = () => (SITE.event ? ["לפני המשחק", c.m ? `${c.m.ground}, שעה לפני השריקה. ${c.m.home} נגד ${c.m.away}.` : ""] : SITE.small ? ["תא המעצר", "שלושה קירות, סורגים, ומנורה שמהבהבת. כמה דקות, והן ארוכות."] : !F.opened ? ["סוף הקיץ", "עברו כמה חודשים מאז הערב הראשון שלך בבר. מחר מתחילה עונה חדשה."] : c.last && st.seen !== c.last.key ? ["אחרי המשחק", `${c.last.mine}:${c.last.his} נגד ${c.last.foe}. ${SITE.back}.`] : [SITE.name, c.m ? `${st.where?.site === SITE_ID ? st.where.why + " " : ""}מחר נגד ${c.foe}. ${c.m.label}.` : "העונה נגמרה."]);
 async function run() {
   if (SITE.small) return jail();
+  if (SITE.event) { const out = new Promise(done => { leave = done; }); $("goal").hidden = false; goal(`אפשר להסתובב. כשאתה מוכן, ${SITE.leave}`); scene_.go(); await out; leave = null; mode = "scene"; $("talk").hidden = $("prompt").hidden = $("goal").hidden = true; $("blackTitle").textContent = "נכנסים"; $("blackSub").textContent = pick(["המדרגות, החושך, ואז פתאום הדשא.", "עוד שתי קומות. כבר שומעים את התוף.", "מישהו דוחף, מישהו צוחק, ואז האור."]); $("black").classList.add("on"); await wait(2400); location.href = "match.html"; return; }
   let ready_ = F.opened && c.m && st.plan?.key === `${Season.state.year}-${c.m.round}`;   // כבר החלטתם איך באים, נשאר רק לצאת
   if (ready_) arrange(ALL_);
   if (!F.opened) { await opening(); ready_ = true; }

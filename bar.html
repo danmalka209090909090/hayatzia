@@ -54,7 +54,7 @@
 <script src="songs.js"></script>
 <script src="sing.js"></script>
 <script src="sites.js"></script>
-<script>document.write((SITE_ID === "store" ? ["tifo.js"] : []).concat(SITE_ID === "bar" ? "bar-room.js" : "places.js").map(f => `<script src="${f}"><\/script>`).join(""));   // רק המקום של הערב נטען</script>
+<script>document.write((SITE_ID === "store" ? ["tifo.js"] : SITE.event ? ["crowd.js", "gate.js"] : []).concat(SITE_ID === "bar" ? "bar-room.js" : "places.js").map(f => `<script src="${f}"><\/script>`).join(""));   // רק המקום של הערב נטען</script>
 <script src="story.js"></script>
 <script>
 "use strict";
@@ -196,7 +196,7 @@ function useItem(item) {
     const spine = me.person.model.getObjectByName("Bip01_Spine2"); item.mesh.scale.setScalar(0.72); item.mesh.position.set(-0.23, 1.55, 0.05); item.mesh.rotation.set(0, Math.PI / 2, 0);
     me.root.add(item.mesh); me.root.updateMatrixWorld(true); spine.attach(item.mesh);       // על הכתף
     thud(0.3); goal("תביא את הבד לששון, ליד הבר", people.sasson);
-  } else if (item.way) Story.door();
+  } else if (item.use) item.use(); else if (item.way) Story.door();
   else if (mode === "choose" && item.role) choose(item);
 }
 let chosen = null;
@@ -285,7 +285,7 @@ function interact(thing) {
   if (thing instanceof Actor) { if (mode === "walk" && !thing.gone && !thing.path.length) talk(thing, STORY ? Story.onTalk : SCRIPTS[thing.id]); }
   else useItem(thing);
 }
-const usable = item => (item.way ? mode === "walk" && Story.open : item === ITEMS.cloth ? mode === "walk" && flags.met && !carrying && !flags.cloth : mode === "choose" && item.mesh.visible);
+const usable = item => (item.can ? mode === "walk" && item.can() : item.way ? mode === "walk" && Story.open : item === ITEMS.cloth ? mode === "walk" && flags.met && !carrying && !flags.cloth : mode === "choose" && item.mesh.visible);
 addEventListener("keydown", e => {
   if (STORY && !SITE.small && (e.code === "KeyT" || (e.code === "Escape" && mode === "phone"))) return Story.phone();
   if (MOVE[e.code]) { keys.add(MOVE[e.code]); if (mode === "walk" || mode === "choose") e.preventDefault(); }
@@ -396,7 +396,7 @@ $("phoneBtn").onclick = () => Story.phone(true); $("phoneOff").onclick = () => S
 if (STORY) { Story.setup(); [$("coverTitle").textContent, $("coverText").textContent] = Story.title(); $("again").textContent = "להחליף בגדים"; }
 (async () => {
   try {
-    await Promise.all([loadPeople(), roomReady]); lightFromRoom(); if (SITE.small) Story.locked();
+    await Promise.all([loadPeople(), roomReady]); lightFromRoom(); if (SITE.event) await gateCrowd(); if (SITE.small || SITE.event) Story.locked();
     ready = true; settle = 60; $("enter").disabled = false; $("enter").textContent = "נכנסים"; $("enter").focus();
     $("enter").onclick = () => {
       if (STORY) { startSound(barSounds); THEIRS.forEach(Sing.prepare); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = $("phoneBtn").hidden = false; $("phoneBtn").hidden = !!SITE.small; showStats(); mode = "walk"; $("enter").blur(); Story.run().catch(e => console.error(e)); return; }
