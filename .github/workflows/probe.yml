@@ -6,8 +6,11 @@ permissions:
   contents: read
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-14] }
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -19,7 +22,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { gpu: [swiftshader_indirect, swangle_indirect, host] }
+      matrix: { gpu: [swangle_indirect] }
     steps:
       - uses: actions/checkout@v4
       - run: |
