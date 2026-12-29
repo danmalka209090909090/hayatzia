@@ -384,7 +384,7 @@ function frame(dt) {
   if (ready) {
     walk(dt); for (const a of [me, ...cast()]) if (!a.gone) a.update(dt);
     nearest(); film(dt);
-    for (const a of cast()) if (!a.gone) a.root.visible = (mode !== "walk" && mode !== "choose" || Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 0.85) && !(typeof Life !== "undefined" && Life.blocked(a));   // לא מסתיר את המצלמה
+    for (const a of cast()) if (!a.gone) a.root.visible = (a === focus || Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > (mode === "walk" || mode === "choose" ? 0.85 : 0.5)) && !(typeof Life !== "undefined" && Life.blocked(a));   // לא מסתיר את המצלמה
     for (const a of cast()) label(a, !STORY && a.id === "stranger" && !flags.drum ? "" : a.name, 2.02, goalTarget === a);
     for (const i of Object.values(ITEMS)) label(i, usable(i) ? i.name : "", i.height, usable(i) && (goalTarget === i || !!i.role));
   }
