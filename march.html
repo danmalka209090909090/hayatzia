@@ -284,7 +284,7 @@ function interact() { if (meeting_ && Math.hypot(meeting_.thing.x - me.x, meetin
 
 /* ---------- שליטה: הולכים לבד עם כולם, והמקלדת רק מתקנת ---------- */
 const keys = new Set(), MOVE = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r" };
-let camYaw = Math.PI, camPitch = 0.3, drag = null;
+let about = null, camYaw = Math.PI, camPitch = 0.3, drag = null;
 addEventListener("keydown", e => {
   if (MOVE[e.code]) { keys.add(MOVE[e.code]); if (mode === "walk") e.preventDefault(); }
   if (e.code === "Space" || e.code === "KeyE" || e.code === "Enter") { if (mode === "cover" || document.activeElement?.closest("#answers")) return; e.preventDefault(); if (!e.repeat) press(); }
@@ -305,11 +305,14 @@ function walk(dt) {
   const f = (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0), s = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0); let vx = 0, vz = 0; looked = Math.max(0, looked - dt);
   if (me.slot) { vx = (me.slot[0] - me.x) * 3; vz = -pace_ * PACE + (front + me.slot[1] - me.z) * 3; }
   else if (f || s) {
-    walkTo = null; if (!drag) camYaw -= s * (f < 0 ? -1 : 1) * 1.35 * dt;                // המסך מסתובב עם הדמות
-    const a = camYaw + Math.atan2(-s * 0.75, f), v = f < 0 ? 1.7 : 2.7; vx = Math.sin(a) * v; vz = Math.cos(a) * v;
+    walkTo = null; let a;                                 // המסך תמיד מאחורי הגב, בלי עכבר
+    if (f < 0) { about ??= camYaw + Math.PI; about -= s * 1.8 * dt; a = about; if (!drag) { const t = a - camYaw; camYaw += Math.atan2(Math.sin(t), Math.cos(t)) * Math.min(1, dt * 4.5); } }
+    else { about = null; if (!drag) camYaw -= s * 1.8 * dt; a = camYaw - s * (f ? 0.3 : 0.55); }
+    const v = 2.7; vx = Math.sin(a) * v; vz = Math.cos(a) * v;
   } else if (walkTo) { const x = walkTo.thing ? walkTo.thing.x : walkTo.x, z = walkTo.thing ? walkTo.thing.z : front + walkTo.dz, d = Math.hypot(x - me.x, z - me.z), stop = walkTo.thing ? 1.4 : 0.15; if (d < stop) { if (walkTo.thing) interact(); walkTo = null; } else { const v = Math.min(2.7, d * 3 + pace_); vx = (x - me.x) / d * v; vz = (z - me.z) / d * v; } }
   else { vz = -pace_ * PACE; if (me.z < front + 1) vz *= 0.5; }                           // צועד לבד עם כולם
-  if (!drag && !looked && !s && !(f < 0)) { let want = Math.PI; if (goalTarget && f) want = camYaw; let t = want - camYaw; t = Math.atan2(Math.sin(t), Math.cos(t)); camYaw += t * Math.min(1, dt * (f ? 0.5 : 1.1)); }
+  if (!drag && !looked && !s && !(f < 0)) { let want = Math.PI; if (goalTarget && f) want = camYaw; let t = want - camYaw; t = Math.atan2(Math.sin(t), Math.cos(t)); camYaw += t * Math.min(1, dt * (f ? 0.5 : 1.8)); }
+  if (!(f < 0)) about = null;
   const v = Math.hypot(vx, vz); me.moving = v > 0.15; me.speed = Math.max(0.6, v); if (me.moving) me.yaw = Math.atan2(vx, vz);
   if (Math.abs(vz) > 0.3 && blocked(me.x, me.z + vz * dt) && Math.abs(me.x) > 2) vx = -Math.sign(me.x) * 1.9;   // עוקף רכב חונה
   if (!blocked(me.x + vx * dt, me.z)) me.root.position.x += vx * dt; if (!blocked(me.x, me.z + vz * dt)) me.root.position.z += vz * dt;

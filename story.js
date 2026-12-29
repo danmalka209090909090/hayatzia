@@ -49,6 +49,7 @@ function away_(id, i = 0) { const a = P(id); a.gone = true; a.path = []; a.root.
 function put_(id, x, z, yaw) { const a = P(id); a.gone = false; a.path = []; a.face = null; a.watch = true; a.moving = false; a.root.visible = true; a.root.position.set(x, 0, z); a.yaw = a.wasYaw = yaw; a.root.rotation.y = yaw; if (a.act === "cheer") a.play("idle"); }
 const missing = id => (F.away?.[id] || 0) > st.turn;
 function arrange(ids) {
+  ids = [...ids, ...regulars()];
   const spots = mix(SPOTS); Object.keys(people).forEach((id, i) => { if (!ids.includes(id) || missing(id)) return away_(id, i); if (id === "moti") return put_(id, 1.9, -3.95, 0); if (id === "stranger") return put_(id, -3.35, -2.1, 2.5); put_(id, ...spots.pop()); });
   me.path = []; me.root.position.set(-4.2, 0, 3.3); me.yaw = me.root.rotation.y = Math.PI - 0.5; camYaw = Math.PI - 0.5; $("goal").hidden = false;
 }
@@ -67,6 +68,8 @@ async function beat(id, script, text, comes) {
 }
 async function onTalk(a) {
   if (waiting?.id === a.id) { const w = waiting; waiting = null; await w.script(a); w.done(); return; }
+  if (rich() && a.id === (here("nir") ? "nir" : "moti")) return desk(a.id);
+  if (a.who) return says(a.id, fresh("crew" + a.who.name, a.who.talk || TALK));
   await smalltalk(a.id);
 }
 /* שיחה קצרה, לפי מה שקורה באמת בליגה */
@@ -83,6 +86,120 @@ function smalltalk(id) {
   }[id].filter(Boolean);
   const said = st.said[id] || [], open = L.map((t, i) => i).filter(i => !said.includes(i)), i = pick(open.length ? open : L.map((t, n) => n)); st.said[id] = [i, ...said].slice(0, Math.max(1, L.length - 1));
   return says(id, L[i]);
+}
+
+/* ---------- הקופה. ניר מחזיק אותה, ואתה מחליט ---------- */
+const nis = n => `${Math.abs(Math.round(n)).toLocaleString("he-IL")} ₪`, rich = () => st.cash != null, can = n => st.cash >= n;
+const some = id => (here(id) ? id : ["nir", "moti", "omer", "dudu", "roi", "sasson", "avi"].find(here)), has = trait => st.crew.some(x => x.trait === trait && !x.trial);
+const pickOf = async list => { const l = list.filter(Boolean); return l[await ask(l.map(x => x[0]))][1]; };
+function showCash() { $("cash").hidden = !rich(); if (rich()) { $("cashN").textContent = (st.cash < 0 ? "חוב " : "") + nis(st.cash); $("cashN").style.color = st.cash < 0 ? "#ff8a8e" : ""; } }
+function pay(n, text, quiet) { n = Math.round(n / 10) * 10; if (!n || !rich()) return; st.cash += n; st.book = [{ n, text, r: c.m?.round || 0 }, ...st.book].slice(0, 40); showCash(); if (!quiet) { remember(`${n > 0 ? "נכנסו" : "יצאו"} ${nis(n)} · ${text}`); tone(n > 0 ? 1320 : 520, 0.05, 0.18); } }
+/* מחירים לפי גודל המשחק */
+const COST = { flags: s => (300 + s * 120) * (has("painter") ? 0.6 : 1) * (st.gear.flag ? 0.6 : 1), fire: s => 700 + s * 350, bus: s => (900 + s * 200) * (has("driver") ? 0.6 : 1) }, cost = (k, s = c.size) => Math.round(COST[k](s) * Math.max(1, st.members / 60) ** 0.9 / 10) * 10;   // ארגון גדול עולה יותר
+const GOODS = { scarf: { many: "צעיפים", buy: 22, low: 40, high: 60 }, shirt: { many: "חולצות", buy: 38, low: 70, high: 100 } };
+const GEAR = { drum: { price: 1400, ask: "תוף חדש, עמוק", done: "התוף החדש בפנים. עומר לא מפסיק ללטף אותו." }, flag: { price: 2200, ask: "דגל ענק למעקה", done: "עשרה מטר של בד. צריך ארבעה אנשים רק לקפל אותו." }, store: { price: 900, ask: "מנעול ומדפים למחסן", done: "עכשיו המחסן נראה כמו מחסן. ואף אחד לא נכנס בלי מפתח." } };
+async function openBox() {                               // הפעם הראשונה שרואים כמה כסף יש
+  const id = some("nir");
+  await says(id, "בוא שנייה, מנהל. יש משהו שרק ששון ראה עד היום.", "קופסת פח של עוגיות. זאת הקופה של כל הארגון."); st.cash = 3400; showCash();
+  await says(id, `${nis(3400)}. זה הכול. ${st.members} איש שמשלמים עשרים שקל בחודש, מה שנכנס מצעיפים, ומה ששמים בדלי ביציע.`, "ומזה דגלים, אבוקות, אוטובוסים וקנסות. לא יספיק להכול. אף פעם לא מספיק להכול.");
+  if (await choose("כל שקל עובר דרכך, ואני רואה כל שקל.", "תתלה פתק על הקיר. שכולם יידעו כמה יש.") === 0) { add("respect", 4); await says(id, "יפה. אני כותב הכול במחברת, ובטלפון שלך."); } else { add("loyalty", 5); await says(id, "על הקיר? דודו ישאל כל יום למה אין פיצה. אבל בסדר, זה הוגן."); }
+  await says(id, "רוצה להזמין צעיפים, או לקנות משהו? תבוא אליי מתי שבא לך."); remember("הקופה אצלך. לענייני כסף מדברים עם ניר");
+}
+/* מתי שרוצים: ניגשים לניר ומדברים על כסף */
+async function desk(id) {
+  await says(id, st.cash < 0 ? `אנחנו בחוב. ${nis(st.cash)}. תגיד לי שיש לך רעיון.` : `יש לנו ${nis(st.cash)}. ${pick(["מה עושים איתם?", "דיברת, אז אני מקשיב.", "ספרתי פעמיים."])}`);
+  const gear = Object.keys(GEAR).filter(k => !st.gear[k]), v = await pickOf([["להזמין סחורה", "goods"], ["לקנות משהו לארגון", "gear"], ["סתם באתי להגיד שלום", ""]]);
+  if (!v) return smalltalk(id);
+  if (v === "goods") {
+    await says(id, `נשארו לנו ${st.stock.scarf} צעיפים ו־${st.stock.shirt} חולצות. מוכרים אותם לפני כל משחק.`); const o = [["scarf", 50], ["scarf", 120], ["shirt", 40]].map(([k, n]) => [k, n, GOODS[k].buy * n]).filter(x => can(x[2]));
+    if (!o.length) return says(id, "אבל אין לנו כסף להזמנה. אפילו לא לקטנה.");
+    const g = await pickOf([...o.map(x => [`${x[1]} ${GOODS[x[0]].many}, ${nis(x[2])}`, x]), ["לא עכשיו", null]]); if (!g) return says(id, "אין בעיה. הם לא בורחים לשום מקום.");
+    const [k, n, sum] = g, w = GOODS[k]; await says(id, "ובכמה מוכרים?"); const low = await choose(`${w.low} שקל. שכל אחד יוכל.`, `${w.high} שקל. זה הולך לארגון.`) === 0;
+    st.stock[k] += n; st.price[k] = low ? w.low : w.high; pay(-sum, `${n} ${w.many}`); if (low) add("loyalty", 1); return says(id, low ? "יפה. גם ילדים יקנו." : "יקר, אבל זה שלנו. מי שאוהב ישלם.");
+  }
+  const g = await pickOf([...gear.filter(k => can(GEAR[k].price)).map(k => [`${GEAR[k].ask}, ${nis(GEAR[k].price)}`, k]), can(350) && st.fed !== st.turn && [`פיצות לכולם הערב, ${nis(350)}`, "food"], ["לא עכשיו", null]]);
+  if (!g) return says(id, "חכם. כסף ששומרים הוא כסף שיש.");
+  if (g === "food") { st.fed = st.turn; pay(-350, "פיצות לכולם"); add("loyalty", 4); return says(id, "עשר פיצות. דודו כבר שאל אם שתיים מהן שלו."); }
+  st.gear[g] = 1; pay(-GEAR[g].price, GEAR[g].ask); add("respect", 4); if (g === "flag") F.match = "הדגל הענק נפתח לראשונה. לרגע אחד לא רואים את המגרש."; if (g === "drum") F.match = "עומר נותן מכה אחת בתוף החדש. כל היציע מרגיש אותה בבטן."; return says(id, GEAR[g].done);
+}
+/* אחרי ההחלטה איך באים: הנסיעה והדלי */
+async function roads(id) {
+  if (!c.home) {
+    const sum = cost("bus"); await says(id, `והאוטובוס. ${nis(sum)}. מי משלם?`);
+    const v = await pickOf([can(sum) && ["הקופה. שכולם יוכלו לבוא.", 1], can(sum / 2) && ["חצי הקופה, חצי הנוסעים.", 0.5], ["כל אחד על עצמו הפעם.", 0]]); if (v) pay(-sum * v, `אוטובוס ל${c.m.ground}`); add("loyalty", v === 1 ? 6 : v ? 2 : -3); await says(id, v === 1 ? "אז אף אחד לא נשאר בבית." : v ? "הוגן." : "אני אגיד להם. יהיו כמה פרצופים.");
+  }
+  if (st.turn - (st.bucket ?? -9) < 2 && c.size < 4) return;
+  await says(id, pick(["מעבירים דלי ביציע מחר?", "ודלי? להעביר מחר בין השורות?"])); if (await choose("כן. מי שיכול, שישים.", "לא. נותנים להם לנוח מזה.") === 0) { if (st.turn - (st.bucket ?? -9) < 2) add("loyalty", -3); st.bucket = st.turn; st.plan.bucket = true; } else add("loyalty", 1);
+}
+/* מה נכנס ומה יצא במשחק. התרומות אף פעם לא יותר מ־5,000 */
+function income(r, p) {
+  const win = r.d > 0, lost = r.d < 0, size = p?.size || 1, ours = Math.max(150, p?.ours || 600), out = [], near = 0.85 + Math.random() * 0.3; let sum = 0; const got = (n, text) => { n = Math.round(n / 10) * 10; sum += n; pay(n, text, true); };
+  for (const k in GOODS) { const w = GOODS[k], n = Math.min(st.stock[k], Math.round(Math.sqrt(ours) * (k === "scarf" ? 0.28 : 0.13) * (win ? 1.35 : lost ? 0.7 : 1) * (st.price[k] === w.high ? 0.6 : 1) * (has("camera") ? 1.3 : 1) * (r.us ? 1 : 0.6) * near)); if (n) { st.stock[k] -= n; got(n * st.price[k], `נמכרו ${n} ${w.many}`); out.push(`${n} ${w.many}`); } }
+  let given = 0; if (p?.bucket) { given = Math.min(5000, Math.round([0, 380, 750, 1350, 2400, 3900][size] * Math.max(0.35, Math.min(1.25, ours / 9000)) * (win ? 1.2 : lost ? 0.8 : 1) * (0.8 + stats.loyalty / 250) * near / 10) * 10); got(given, "הדלי ביציע"); }
+  st.members = Math.max(30, st.members + (win ? Math.floor(Math.random() * (st.members > 140 ? 2 : 4)) : lost ? -Math.floor(Math.random() * (st.members > 140 ? 5 : 3)) : 0)); let dues = 0; if (st.turn - (st.dues ?? 0) >= 4) { st.dues = st.turn; dues = st.members * 20 * (has("money") ? 1.3 : 1); got(dues, "דמי חבר"); }
+  let fine = 0; if (p?.how === "fire" && !p.caught && Math.random() < 0.2 + size * 0.03 + stats.heat / 350) { fine = 700 + size * 200; got(-fine, "קנס על האבוקות"); }
+  return { sum, out, given, dues, fine };
+}
+async function count(r, p) {
+  if (!rich()) return; const i = income(r, p); save();
+  const lines = [i.out.length && `מכרנו ${i.out.join(" ו־")}.`, i.given && (i.given >= 4500 ? `הדלי חזר עם ${nis(i.given)}. אנשים שמו שטרות מקופלים, בלי להסתכל.` : `בדלי היו ${nis(i.given)}. וגם כפתור, וכרטיס אוטובוס.`), i.dues && `נכנסו דמי חבר, ${nis(i.dues)}. אנחנו כבר ${st.members}.`, i.fine && `ויש קנס על האבוקות. ${nis(i.fine)}. הגיע לפני שהעשן ירד.`].filter(Boolean); if (!lines.length) return;
+  const id = some("nir"), end = st.cash < 0 ? `אנחנו במינוס ${nis(st.cash)}. צריך לדבר על זה.` : `בקופה עכשיו ${nis(st.cash)}.`;
+  if (i.fine || i.given >= 2500 || (st.counted = (st.counted || 0) + 1) < 3) await beat(id, async () => { await says(id, lines[0], [...lines.slice(1), end].join(" ")); tone(1320, 0.05, 0.18); }, id === "nir" ? "ניר סופר את הקופה" : "ספרו את הקופה, ומחכים לך", Math.random() < 0.6);
+  else { message(P("nir").name, [...lines, end].join(" ")); remember(`הקופה: ${i.sum < 0 ? "יצאו" : "נכנסו"} ${nis(i.sum)}`); }
+}
+
+/* ---------- אנשים חדשים. מבקשים להצטרף, ואתה מחליט. חלק לא מה שהם נראים ---------- */
+const JOIN = [
+  { name: "עידו", slot: 0, trait: "painter", look: { hairColor: "חום", design: "פס חזה" }, hi: ["אמרו לי לבקש את המנהל. זה אתה, נכון?", "אני צובע בתים. קיר של שלושה מטר, בלי רעידה ביד. ובלילה אני מצייר, ואף אחד לא רואה."], ask: [["למה דווקא אצלנו?", "ראיתי את השלט שלכם מהכביש. הוא היה עקום. זה הציק לי שבוע."], ["תצייר לי משהו עכשיו.", "הנה, על מפית. זה מוטי. אל תראה לו."]], in: "עידו כבר בדק את הצבעים במחסן. חצי מהם יבשו, הוא אומר. יצא לנו זול יותר לעשות דגלים.", talk: ["צבע אדום זה הכי קשה. הוא תמיד רוצה להיות ורוד.", "אל תיגע, זה עוד רטוב."] },
+  { name: "ברק", slot: 1, trait: "hot", look: { hairColor: "שחור", skin: "שזוף", build: "רחב", pants: "#151515" }, hi: ["אני בא לעמוד לידכם. מי שמסתכל עליכם עקום, שיבוא אליי.", "אתם צריכים אחד כמוני."], ask: [["מה אתה אוהב בקבוצה?", "בקבוצה? … את האווירה."], ["ואם אני מבקש ממך לעמוד בשקט?", "אני? בשקט? תלוי מי מבקש."]], in: "ברק עומד בשורה הראשונה. קרוב מדי לשוטרים, אם תשאל אותי.", talk: ["הסדרן הזה הסתכל עליי. ראית איך הוא הסתכל?", "אני רגוע. מה, לא רואים שאני רגוע?"] },
+  { name: "יוסי", slot: 0, trait: "money", look: { hairColor: "אפור", glasses: "ראייה", build: "רחב", design: "הקלאסית" }, hi: ["אני רואה חשבון. שלושים שנה אני יושב ביציע הרגיל, עם כרית.", "נמאס לי מהכרית."], ask: [["ואתה תעמוד תשעים דקות?", "אעמוד שמונים. עשר דקות אני אדבר עם הגב שלי."], ["מה אתה יודע לעשות?", "לשאול אנשים איפה דמי החבר שלהם. בנימוס. הם תמיד משלמים."]], in: "יוסי עבר על המחברת שלי. מצא שלוש טעויות, וחייך כל הלילה. מעכשיו דמי החבר נכנסים כמו שצריך.", talk: ["תשמור קבלות. בסוף תודה לי.", "עמדתי שמונים ושתיים דקות. שיא."] },
+  { name: "אלי", slot: 1, trait: "spy", look: { hairColor: "חום", plain: true, colors: ["#39424a"] }, hi: ["שלום. אני חדש בעיר. תמיד אהבתי אווירה.", "אפשר להצטרף? אני יכול לעזור בכול."], ask: [["מאיזו שכונה אתה?", "מ… מהמרכז. איפה שהבניינים."], ["איזה משחק אתה הכי זוכר?", "את כולם. אבל ספר לי אתה, כמה אנשים אתם? ואיפה שומרים את הציוד?"]], in: "אלי עוזר בכול. הוא גם שואל על הכול.", talk: ["אז מתי נפגשים מחר? סתם, שאדע.", "תזכיר לי, מי מחזיק את המפתח?"] },
+  { name: "שחר", slot: 0, trait: "camera", look: { hairColor: "בלונד", design: "אלכסון", build: "רזה" }, hi: ["אני מצלם חתונות. תמיד אותה חתונה, עם אנשים אחרים.", "אתם הדבר היחיד בעיר שלא מבקש ממני לחייך."], ask: [["מה תעשה עם התמונות?", "אשים את הצעיפים שלכם על אנשים אמיתיים. תראה איך הם נמכרים."], ["ואם מישהו לא רוצה להצטלם?", "אז אני מוחק. מול העיניים שלו."]], in: "שחר העלה תמונה אחת של הצעיף. קיבלנו ארבעים הודעות.", talk: ["תזוז חצי צעד שמאלה. יפה. לא, אני לא מצלם, סתם יפה.", "האור פה נורא. אני אוהב אותו."] },
+  { name: "חיים", slot: 1, trait: "driver", look: { hairColor: "אפור", skin: "שזוף", build: "רחב", design: "הקלאסית" }, hi: ["אני נהג אוטובוס. כל לילה חוזר לחניון עם חמישים מושבים ריקים.", "חשבתי, חבל."], ask: [["ומה הבוס שלך אומר?", "הבוס שלי יושב איתכם ביציע. שורה תשע."], ["אתה נוסע מהר?", "אני נוסע נכון. מהר זה לאנשים שיצאו מאוחר."]], in: "חיים סידר לנו מחיר על האוטובוסים. הוא מבקש רק שלא יאכלו גרעינים.", talk: ["חגורות. אני לא מתניע בלי חגורות.", "קליפה אחת על הרצפה ואני עוצר בצד."] },
+  { name: "ג'וני", slot: 0, trait: "rich", look: { hairColor: "ג'ינג'י", cap: "בלי", glasses: "שמש", pants: "#b9a06c" }, hi: ["תשמע, אני אדם פשוט. אבא שלי פחות.", "אלפיים שקל לקופה, עכשיו. ואני עומד לידך על המעקה."], ask: [["ואם אני אומר שורה עשרים?", "עשרים? … אפשר חמש־עשרה?"], ["מתי היית במשחק בפעם האחרונה?", "ראיתי תקציר. זה נחשב, לא?"]], in: "ג'וני שילם. דודו שאל כמה עולה המקום שלו.", talk: ["יש פה חניה מסודרת?", "אבא שלי שאל אם נותנים קבלה."] },
+  { name: "נתנאל", slot: 1, trait: "heart", look: { hairColor: "שחור", glasses: "ראייה", build: "רזה" }, hi: ["אני לא יודע אם זה המקום. עברתי לעיר לבד, לעבודה.", "אני גר מעל המכולת. אני שומע אתכם מהחלון, ואני כבר יודע חצי מהשירים."], ask: [["איזה חצי?", "את החצי שצועקים. השאר אני ממציא."], ["יש לך עם מי ללכת למשחק?", "עוד לא."]], in: "נתנאל ישב הערב ליד אבי שלוש שעות. לא ראיתי את אבי צוחק ככה מזמן.", talk: ["אתמול בעבודה שרתי בלי לשים לב. כולם הסתכלו.", "אמא שלי שאלה אם הכרתי אנשים. שלחתי לה תמונה של כל היציע."] },
+  { name: "אורן", slot: 0, trait: "rival", look: { hairColor: "שחור", skin: "שזוף", design: "חצי חצי", height: "נמוך" }, hi: ["אני אגיד את זה מההתחלה, שלא יגידו לך אחרים. עד גיל שתים־עשרה אהדתי קבוצה אחרת.", "ואז חבר לקח אותי ליציע שלכם. זהו. נגמר."], ask: [["ואם נשחק נגדם?", "אז אני אצעק הכי חזק. אני הרי יודע מה כואב להם."], ["מי החבר?", "הוא בחוץ, עם עוד חמישה. הם מתביישים להיכנס."]], in: "אורן הביא שישה חברים. דודו עדיין מסתכל עליו עקום, אבל שמר לו מקום.", talk: ["אל תספר לדודו, אבל עוד יש לי את הצעיף הישן. במרתף. בארגז סגור.", "הבאתי עוד אחד. הוא בסדר, הוא רק שקט."] }
+];
+const NAMES = ["אסף", "ליאור", "גיל", "עמית", "רן", "איציק", "יניב", "שלומי", "אדיר", "בני", "קובי", "תומר", "מוחמד", "סלים", "ולדי", "אבבה", "אלמוג", "צחי", "נדב", "רמי"], JOBS = [["טבח", "אני מבשל למאתיים איש ביום. תנו לי סיר."], ["חשמלאי", "אם משהו פה מהבהב, זה כבר מציק לי."], ["סטודנט", "יש לי מבחן ביום ראשון. אז באתי לפה."], ["שליח", "אני מכיר כל רחוב וכל קיצור בעיר."], ["מורה", "אני צועק כל היום על ילדים. הקול שלי מוכן."], ["גנן", "אני רגיל לחכות שמשהו יגדל."], ["מוסכניק", "הידיים שחורות, זה לא יורד. אל תיבהלו."], ["אח בבית חולים", "אחרי משמרת לילה אני צריך לצעוק איפה שמותר."]];
+const WHYS = [["אבא שלי הביא אותי כשהייתי ילד. עכשיו אני רוצה לבוא לבד.", "heart"], ["החברים שלי התחתנו. נשארתי עם הקבוצה.", "heart"], ["ראיתי אתכם צועדים מתחת לבית, וירדתי בנעלי בית.", "heart"], ["אני יודע לתפור. גם בד של עשרה מטר.", "painter"], ["שמעתי שיש אצלכם אקשן.", "hot"], ["אני רוצה לעמוד קרוב. הכי קרוב לשוטרים שאפשר.", "hot"], ["אני פשוט רוצה לדעת איך הכול עובד אצלכם. הכול.", "spy"], ["יש לי שמונה חברים שמחכים לשמוע אם זה בסדר.", "rival"]];
+const TALK = ["פעם ראשונה שאני עומד פה ולא בחוץ.", "למדתי עוד שיר. נשארו לי ארבעה.", "מישהו שמר לי מקום אתמול. אני לא יודע מי, אבל תודה."];
+function candidate() {
+  const met = st.met || [], left = JOIN.filter(j => !met.includes(j.name)), taken = st.crew.map(x => x.name), names = NAMES.filter(n => !taken.includes(n) && !met.slice(0, 12).includes(n));
+  if (left.length && (met.length < 3 || Math.random() < 0.7)) { const { hi, ask, in: _, ...rest } = pick(left); return rest; }
+  const [job, line] = pick(JOBS), [why, trait] = pick(WHYS);
+  return { name: pick(names.length ? names : NAMES), slot: Math.floor(Math.random() * 2), trait, job, line, why, talk: TALK, look: { hairColor: pick(["שחור", "חום", "טבעי", "אפור", "בלונד"]), skin: pick(["טבעי", "שזוף", "חום"]), build: pick(["רגיל", "רזה", "רחב"]), glasses: pick(["בלי", "בלי", "ראייה"]), design: pick(Object.keys(DESIGNS)), height: pick(["רגיל", "גבוה", "נמוך"]) } };
+}
+const GUESTS = ["new1", "new2"];
+/* מי מהחדשים נמצא הערב. לכל אחד מהשניים יש גוף אחד, ומלבישים אותו מחדש כשהמסך שחור */
+function regulars() {
+  const out = []; GUESTS.forEach((id, slot) => {
+    const a = P(id); if (!a) return; const x = st.guest?.slot === slot ? st.guest : pick(st.crew.filter(y => y.slot === slot).slice(0, 8)); if (!x) return;
+    if (a.wears !== x.name) { outfit(a.person, { ...plainLook, ...x.look }); a.wears = x.name; } a.name = x.name; a.who = x; out.push(id);
+  }); return out;
+}
+async function joins() {                                 // מישהו חדש מחכה ליד הדלת
+  const g = st.guest, id = GUESTS[g.slot], full = JOIN.find(j => j.name === g.name && !g.job); if (!here(id)) return;
+  await beat(id, async () => {
+    await says(id, ...(full ? full.hi : [`שלום. אני ${g.name}. ${g.job}.`, `${g.line} ${g.why}`]));
+    const qs = full ? full.ask : [["ואם מפסידים חמש פעמים ברצף?", g.trait === "hot" ? "אז מישהו ישלם על זה." : g.trait === "spy" ? "אז… מה אתם עושים במקרה כזה? איפה נפגשים?" : "אז אני בא גם בשישית."], ["מה אתה יכול לתת לארגון?", g.trait === "hot" ? "ידיים." : g.trait === "spy" ? "תגיד לי מה צריך, ומי אחראי על מה." : g.trait === "rival" ? "שמונה זוגות ידיים. ומכונית אחת." : "את הזמן שלי. יש לי הרבה."]], q = await choose(...qs.map(x => x[0])); await says(id, qs[q][1]);
+    const v = await choose("ברוך הבא. אתה איתנו.", "שלושה משחקים איתנו, ואז נחליט.", "לא הפעם, אחי."); st.met = [g.name, ...(st.met || [])]; st.guest = null; st.lastGuest = st.turn;
+    if (v === 2) { add("respect", g.trait === "hot" || g.trait === "spy" ? 3 : -1); await says(id, g.trait === "spy" ? "בטוח? … טוב. חבל." : "הבנתי. נתראה ביציע הרגיל."); P(id).goTo(-4.2, 4).then(() => away_(id, 9)); return; }
+    st.crew.unshift({ ...g, trial: v === 1, turn: st.turn }); st.crew.length = Math.min(30, st.crew.length); st.members++; st.later.push({ turn: st.turn + 3, name: g.name });
+    if (v === 0) { add("loyalty", 2); if (g.trait === "rich") { pay(2000, "ג'וני, בשביל המעקה"); add("loyalty", -5); } await says(id, g.trait === "heart" ? "באמת? … תודה. אני לא יודע מה עושים עכשיו. עומדים פשוט?" : "לא תצטער על זה."); if (full?.in) message("ניר", full.in); } else await says(id, "שלושה משחקים. אני אהיה שם לפני כולם.");
+  }, "מישהו חדש שואל עליך");
+}
+/* מה יצא מהאנשים שקיבלת */
+function results() {
+  for (const l of st.later.filter(l => l.turn <= st.turn)) {
+    const x = st.crew.find(y => y.name === l.name); if (!x) continue; const bad = x.trait === "hot" || x.trait === "spy", out = () => { st.crew = st.crew.filter(y => y !== x); st.members--; };
+    if (x.trial) { x.trial = false; if (bad) { out(); add("respect", 3); message("ניר", `שלושה משחקים הספיקו לי. ${x.name} לא בשבילנו. ${x.trait === "hot" ? "כל משחק הוא חיפש עם מי לריב." : "הוא שאל את עומר ארבע פעמים איפה המחסן."} נפרדנו יפה.`); } else { add("loyalty", 2); message("ניר", `${x.name} עבר את שלושת המשחקים. הגיע ראשון לכולם. הוא בפנים.`); if (x.trait === "rich") pay(2000, "ג'וני, בשביל המעקה"); if (x.trait === "rival") st.members += 6; } continue; }
+    if (x.trait === "hot") { out(); add("heat", 8); pay(-900, `קנס בגלל ${x.name}`, true); message("ניר", `${x.name} הסתבך עם סדרן, והארגון קיבל קנס של ${nis(900)}. אמרתי לו שלא יבוא יותר.`); }
+    else if (x.trait === "spy") { out(); add("heat", 11); pay(-300, "מנעולים חדשים", true); message("עומר", `${x.name} לא עונה, והמספר שלו לא קיים. אתה זוכר כמה הוא שאל? החלפתי את כל המנעולים.`); }
+    else if (x.trait === "heart") { add("loyalty", 4); message(x.name, "אתמול מישהו מהיציע זיהה אותי ברחוב ואמר לי שלום. רציתי שתדע."); }
+    else if (x.trait === "rival") { st.members += 6; message("ניר", `${x.name} הביא עוד שישה. אני צריך מחברת גדולה יותר.`); }
+    else if (x.trait === "rich") { add("respect", -3); message("דודו", "ג'וני עזב בדקה השבעים, בגלל הפקקים. אני לא אומר כלום."); }
+  }
+  st.later = st.later.filter(l => l.turn > st.turn);
 }
 
 /* ---------- הסיפורים הארוכים. כל אחד נמשך על פני העונה, פרק פה ופרק שם ---------- */
@@ -214,6 +331,26 @@ bear: [
 
 /* ---------- מה קורה השבוע. כל אירוע לפי המצב, ולא חוזר סמוך ---------- */
 const WEEKS = {
+  broke: { who: "nir", when: () => rich() && st.cash < 400 && !st.loan, run: async () => {
+    await says("nir", st.cash < 0 ? `אנחנו בחוב, מנהל. ${nis(st.cash)}.` : `נשארו ${nis(st.cash)}. זה לא מספיק אפילו לסרט הדבקה.`, "אפשר לבקש מכולם לשים קצת. או שמוטי ילווה לנו.");
+    if (await choose("כל אחד שם מה שהוא יכול. אני ראשון.", "תבקש ממוטי. נחזיר לו.") === 0) { pay(st.members * 16, "כולם שמו מהכיס"); add("loyalty", -3); add("respect", 3); await says("nir", "אבי שם חמישים ואמר שלא אספר. אז לא סיפרתי."); } else { pay(1800, "הלוואה ממוטי"); st.loan = st.turn + 4; await says("nir", "הוא אמר כן. הוא גם אמר 'ארבעה משחקים', והסתכל עליי ככה."); }
+  } },
+  hummus: { who: "roi", once: true, when: () => rich(), run: async () => {
+    await says("roi", "הבעלים של החומוסייה פה ברחוב רוצה שהשם שלו יהיה על הצעיפים שלנו.", `הוא נותן ${nis(1500)}. ומנה על חשבונו.`);
+    if (await choose("קח את הכסף. חומוס זה גם מסורת.", "על הצעיף יש רק שם אחד.") === 0) { pay(1500, "החומוסייה"); add("respect", -5); await says("roi", "צעיף עם חומוס. דודו כבר צוחק עלינו."); } else { add("loyalty", 6); await says("roi", "ככה אמרתי לו. בערך. הוא נתן לי את המנה בכל זאת."); }
+  } },
+  help: { who: "omer", when: () => rich() && st.cash > 900, run: async () => {
+    await says("omer", fresh("help", ["האיש מהשורה השנייה, עם הכובע. שבוע הוא בבית חולים, ויש לו שלושה ילדים.", "לבחור שמוכר אצלנו את הצעיפים נשרף המטבח. הוא לא ביקש כלום. אני מבקש.", "הילד של אחד מהוותיקים צריך טיפול בחוץ לארץ. כל היציעים בעיר אוספים."]), "חשבתי שהקופה יכולה לעזור.");
+    if (await choose(`${nis(800)} מהקופה. עוד הערב.`, "נעביר כובע פה בבר. שכל אחד ישים.") === 0) { pay(-800, "עזרה לאחד משלנו"); add("loyalty", 9); await says("omer", "אני לוקח את זה אליו עכשיו. בלי לעשות מזה סיפור."); } else { add("loyalty", 4); await says("omer", "הכובע חזר מלא. גם מוטי שם, וחשב שאף אחד לא ראה."); }
+  } },
+  missing: { who: "nir", once: true, when: () => rich() && st.cash > 900, run: async () => {
+    await says("nir", "ספרתי שלוש פעמים.", `חסרים ${nis(400)} בקופה.`); pay(-400, "חסר. אף אחד לא יודע למה", true);
+    if (await choose("תברר. בשקט, בלי להאשים.", "עזוב. נתחיל לספור מהתחלה.") === 0) { add("loyalty", 6); await says("nir", "כבר ביררתי. זה דודו.", "לרועי לא היה לשכירות. דודו שילם לו, והתבייש להגיד לי. הוא מחזיר חמישים בשבוע."); pay(400, "דודו החזיר"); } else { add("respect", -2); await says("nir", "אתה המנהל. אבל אני לא אשן."); }
+  } },
+  fake: { who: "dudu", when: () => rich() && c.home, run: async () => {
+    await says("dudu", "מישהו מוכר צעיפים מזויפים ליד השער. בעשרים שקל. כתוב עליהם השם שלנו עם שגיאה.");
+    if (await choose("תביא אותו אליי. שימכור את שלנו.", "עזוב אותו. שלכל ילד יהיה צעיף.") === 0) { const n = Math.min(st.stock.scarf, 15); st.stock.scarf -= n; pay(n * 30 || 200, n ? `${n} צעיפים, דרך המוכר מהשער` : "המוכר מהשער"); add("respect", 3); await says("dudu", "הוא נבהל, ואז חייך. הוא מוכר יותר טוב מרועי."); } else { add("loyalty", 5); await says("dudu", "עם השגיאה? טוב. לילד זה לא משנה."); }
+  } },
   kid: { who: "dudu", once: true, run: async () => {
     await says("dudu", "יש בחוץ ילד. איתי, בן חמש־עשרה. שעה הוא עומד שם ולא נכנס.", "אמר לי: תגיד למנהל שאני יודע את כל השירים.");
     if (await choose("שיבוא מחר עם אבא שלו, ויעמוד לידי.", "שיחכה עוד שנה. הוא קטן.") === 0) { F.kid = true; add("loyalty", 6); await says("dudu", "הוא ישמח. אבא שלו פחות."); F.match = "איתי, הילד, עומד לידך. הוא באמת יודע את כל השירים."; } else { add("respect", 2); await says("dudu", "אמרתי לו. הוא אמר: אז אני אחכה בחוץ שנה."); }
@@ -283,9 +420,11 @@ async function cheer(lines) {
 /* איך באים למשחק. הבחירה נשמרת ומשפיעה ביציע */
 async function plan(id) {
   await says(id, pick(c.size >= 4 ? ["כולם מסתכלים על היציע שלנו מחר. מה הם יראו?", "זה לא עוד משחק. איך באים?"] : c.home ? ["אז איך באים מחר?", "מה אתה רוצה שיהיה ביציע מחר?"] : ["אנחנו מעטים שם מחר. איך באים?", "מחר ביציע של אחרים. מה לוקחים?"]));
-  const i = await choose("רק קול. תשעים דקות בלי להפסיק.", "דגלים. שכל היציע יזוז.", "אבוקות. שיזכרו אותנו."), how = ["voice", "flags", "fire"][i], caught = how === "fire" && Math.random() * 100 < stats.heat - 25;
-  st.plan = { key: `${Season.state.year}-${c.m.round}`, how, caught }; add(...[["loyalty", 3], ["respect", 3], ["heat", 9]][i]); if (i === 2) add("respect", 4);
+  const price = k => (rich() ? cost(k) : 0), tag = k => (rich() ? ` (${nis(price(k))})` : ""), fits = k => !rich() || can(price(k)); if (!fits("fire") || !fits("flags")) await says(id, `רק שתדע, בקופה ${st.cash < 0 ? `חוב של ${nis(st.cash)}` : `יש ${nis(st.cash)}`}. להכול לא יספיק.`);
+  const i = await pickOf([["רק קול. תשעים דקות בלי להפסיק.", 0], fits("flags") && ["דגלים. שכל היציע יזוז." + tag("flags"), 1], fits("fire") && ["אבוקות. שיזכרו אותנו." + tag("fire"), 2]]), how = ["voice", "flags", "fire"][i], caught = how === "fire" && Math.random() * 100 < stats.heat - 25 - (st.gear.store ? 15 : 0);
+  if (i) pay(-price(how), i === 1 ? "בד, צבע ומקלות" : "אבוקות"); st.plan = { key: `${Season.state.year}-${c.m.round}`, how, caught, size: c.size, ours: c.m.ours }; add(...[["loyalty", 3], ["respect", 3], ["heat", 9]][i]); if (i === 2) add("respect", 4);
   await says(id, [pick(["אז שותים תה הלילה, ולא מדברים עד מחר.", "רק קול. ככה התחלנו."]), pick(["יש לנו ארבעים דגלים ושלושים מקלות. נסתדר.", "אז שהרוח תהיה איתנו."]), stats.heat > 45 ? "המשטרה עלינו חזק עכשיו. ייתכן שיעצרו אותן בשער." : "טוב. אז שיהיה אור."][i]);
+  if (rich()) await roads(id);
 }
 
 /* ---------- פרק ראשון: ששון יורד מהמעקה ---------- */
@@ -320,6 +459,7 @@ async function after(r) {
     if (lost) { if (await choose("ראש למעלה. שבוע הבא אנחנו שם.", "מותר להיות עצובים. הערב יושבים.") === 0) { add("respect", 3); await says(teller, "ראש למעלה. בסדר. מחר. היום אני רק שותה."); } else { add("loyalty", 4); await says(teller, "תודה שאמרת את זה. תביא כיסא."); } }
     else if (win) { if (await choose("סיבוב על חשבוני!", "נהדר. מחר שוב עובדים.") === 0) { add("loyalty", 3); await says(here("moti") ? "moti" : teller, "על חשבונך? שמעתי. כולם שמעו."); } else { add("respect", 3); await says(teller, "תן לי לילה אחד, מנהל. לילה אחד."); } }
   }, null, Math.random() < 0.5);
+  await count(r, p);
   if (F.bet === r.key && r.d) { F.bet = null; const nir = who("nir"); await beat(nir, async () => { await says(nir, win ? `הגיע מגש כנאפה. מ${org(r.foe)}. עם פתק: 'קרה, אבל כבדו'.` : `אז… שלחתי להם כנאפה. ${org(r.foe)} החזירו תמונה של מגש ריק.`, win ? "דודו אכל חצי לפני שקראתי את הפתק." : "לפחות הם אמרו תודה. בפעם הבאה הם שולחים."); add("respect", win ? 4 : 1); }, win ? "ניר מחזיק מגש" : "ניר רוצה לספר לך משהו", true); } else if (F.bet === r.key) F.bet = null;
   if (F.dudu === "test" && here("dudu")) { F.dudu = win ? "with" : "wait"; await beat("dudu", async () => { await says("dudu", "אמרת משחק אחד. ספרתי.", win ? "אז בסדר. ניצחון זה ניצחון. ומה שעשית מול היציע… בסדר, אמרתי." : "לא ניצחנו. אבל לא הורדת את המגפון אפילו לרגע. את זה גם ספרתי."); add("loyalty", 5); if (!win) F.dudu = "with"; }, "דודו הבטיח לך תשובה", true); }
   const all = Season.state.news, news = all.filter(n => n.day === all[0]?.day).map(n => n.text).find(t => /פירקה|לקחה|פלייאוף|תיקו \d/.test(t)); if (news && here("moti")) message("מוטי הברמן", `בטלוויזיה אמרו: ${news}`);
@@ -331,6 +471,11 @@ async function ending() {
   const o = Season.state.over, champ = o.champion === team, up = o.up.includes(team), down = o.down.includes(team); await black("סוף העונה", `מקום ${o.rank}`, () => arrange(ALL_)); await gather(); shot = ROOM_;
   await says(here("sasson") ? "sasson" : "nir", champ ? "אלופים." : down ? "ירדנו. אני אומר את זה פעם אחת, ולא עוד." : up ? "עלינו. חזרנו לאן ששייכים." : `מקום ${o.rank}. ${o.cup === team ? "והגביע אצלנו!" : o.europe[team] ? "ובקיץ אורזים מזוודה, אירופה." : `האלופה היא ${o.champion}. לא נורא. הם לא שרים כמונו.`}`, champ ? "עשרים ושתיים שנה חיכיתי להגיד את המילה הזאת, ועכשיו אין לי קול." : down ? "עכשיו רואים מי אוהד ומי סתם בא למשחקים." : "עונה שלמה. הסתכלתי עליכם. אתם נראים אחרת.");
   if (F.book) await says(here("avi") ? "avi" : "nir", F.book === "me" ? "המחברת מלאה. קניתי לך חדשה." : "נגמרו הדפים במחברת. קניתי חדשה.");
+  if (rich()) await says(some("nir"), `ובקופה ${st.cash < 0 ? `חוב של ${nis(st.cash)}` : nis(st.cash)}, ו־${st.members} חברים. כתבתי הכול.`);
+  if (rich() && st.cash > 3000) {                        // בקיץ משלמים על כל מה שדחינו
+    const sum = Math.round((st.cash - 2500) * 0.75 / 100) * 100 + 500; await says(some("nir"), `ולקיץ יש חשבון. מחסן לשנה, בד, תיקון התופים, וחולצות לוותיקים. ${nis(sum)}.`);
+    if (await choose("תשלם הכול. מתחילים נקי.", "תשלם חצי, ובלי החולצות.") === 0) { pay(-sum, "הקיץ: מחסן, בד ותיקונים"); add("loyalty", 8); add("respect", 4); } else { pay(-sum / 2, "הקיץ: מחסן ותיקונים"); add("loyalty", -5); }
+  }
   shot = FACE; const i = await choose("בשנה הבאה, גדולים יותר.", "בשנה הבאה, אותם אנשים."); add(i ? "loyalty" : "respect", 6); await cheer(champ ? ["אלופים!", "אלופים!", "אלופים!"] : down ? ["ביחד יורדים", "ביחד עולים!"] : ["עוד עונה!", "עוד שיר!"]);
   Season.newSeason(); F.away = {}; context(); st.seen = lastGame()?.key || null; save(); await black("הקיץ עבר", `עונת ${Season.state.year}/${String(Season.state.year + 1).slice(2)} מתחילה`, () => arrange(ALL_));
 }
@@ -343,13 +488,16 @@ function choice() {                                        // איזה פרקי�
   if (arcs[0] && (st.turn < 4 || arcs[0][1].now || Math.random() < 0.68)) out.push(["arc", arcs[0][0]]); if (weeks[0] && (!out.length || Math.random() < 0.75)) out.push(["week", weeks[0]]); return mix(out);
 }
 async function evening() {
-  context(); for (const k of ["respect", "loyalty"]) add(k, Math.round((50 - stats[k]) * 0.07)); const now = `${Season.state.year}-${c.m.round}`; if (st.night !== now) { st.night = now; st.turn++; } const list = choice(), extra = list.flatMap(([t, k]) => (t === "arc" ? ARCS[k][st.arc[k] || 0].with || [] : [])), when = c.m.day - (st.day || c.m.day - 7);
+  context(); for (const k of ["respect", "loyalty"]) add(k, Math.round((50 - stats[k]) * 0.07)); const now = `${Season.state.year}-${c.m.round}`; if (st.night !== now) { st.night = now; st.turn++; if (rich()) { results(); if (!st.guest && st.turn - (st.lastGuest ?? st.turn - 9) >= 3) st.guest = candidate(); } } const list = choice(), extra = list.flatMap(([t, k]) => (t === "arc" ? ARCS[k][st.arc[k] || 0].with || [] : [])), when = c.m.day - (st.day || c.m.day - 7);
   await black(c.size >= 4 ? c.m.label : pick(["ערב לפני המשחק", "עוד ערב אצל מוטי", "הלילה שלפני"]), `מחזור ${c.m.round}. מחר ${c.home ? "בבית" : `ב${c.m.ground}`}, נגד ${c.foe}.`, () => arrange([...ALL_, ...extra])); st.day = c.m.day;
   for (const [type, k] of list) {
     const e = type === "arc" ? ARCS[k][st.arc[k] || 0] : WEEKS[k]; if (!here(e.who)) continue;
     await beat(e.who, e.run, e.text, !e.text && e.who !== "moti"); e.after?.();
     if (type === "arc") { st.arc[k] = (st.arc[k] || 0) + 1; st.arcAt[k] = st.turn; } else { st.done[k] = 1; st.recent = [k, ...st.recent].slice(0, 7); } save(); await wait(1200);
   }
+  if (!rich()) { const id = some("nir"); await beat(id, openBox, `${P(id).name} רוצה להראות לך משהו`, true); await wait(1200); }
+  else if (st.loan && st.turn >= st.loan && here("moti")) { await beat("moti", async () => { await says("moti", `ארבעה משחקים עברו. ${nis(1800)}. אני לא לוחץ. אני רק עומד פה.`); if (await pickOf([can(1800) && ["הנה, הכול. ותודה.", 1], ["עוד קצת זמן, מוטי.", 0]])) { pay(-1800, "החזרנו למוטי"); st.loan = 0; add("respect", 5); await says("moti", "ידעתי. קולה על חשבון הבית."); } else { st.loan = st.turn + 3; add("respect", -6); await says("moti", "זמן יש לי. סבלנות, פחות."); } }, "מוטי רוצה לדבר על ההלוואה"); }
+  if (st.guest) { await joins(); await wait(1200); }
   const lead = ["sasson", "omer", "nir", "dudu"].filter(here);
   if (c.size >= 3) { await gather(); await says(lead[0], c.m.why); await plan(lead[0]); await cheer(["יחד!", "כל היציע!", "קול אחד!"]); }
   else await beat(pick(lead), async a => { if (Math.random() < 0.6) await says(a.id, c.m.round > 1 ? `${c.foe}, מקום ${c.foeRank}. אנחנו במקום ${c.rank}.` : "משחק ראשון. אני לא ישן כבר שבוע."); await plan(a.id); }, "צריך להחליט איך באים מחר");
@@ -372,7 +520,7 @@ function phone(on = $("phone").hidden) {
 /* ---------- התחלה ---------- */
 function setup() {
   if (!Season.load(read(SAVE)?.[team])) Season.start(team);
-  st = { v: 1, turn: 0, arc: {}, arcAt: {}, done: {}, recent: [], said: {}, msgs: [], facts: {}, ...read(MINE)?.[team] }; F = st.facts; F.away ??= {}; Object.assign(stats, read(KEY)?.stats); delete stats.mood; context(); save(); badge();
+  st = { v: 1, turn: 0, arc: {}, arcAt: {}, done: {}, recent: [], said: {}, msgs: [], facts: {}, book: [], stock: { scarf: 0, shirt: 0 }, price: { scarf: 40, shirt: 70 }, gear: {}, crew: [], later: [], members: 60, ...read(MINE)?.[team] }; F = st.facts; F.away ??= {}; Object.assign(stats, read(KEY)?.stats); delete stats.mood; context(); save(); badge(); showCash();
   item("door", "הדלת", "לצאת", new THREE.Group(), -4.2, 1.1, 4.25, 2.35, { way: true });
 }
 const title = () => (!F.opened ? ["סוף הקיץ", "עברו כמה חודשים מאז הערב הראשון שלך בבר. מחר מתחילה עונה חדשה."] : c.last && st.seen !== c.last.key ? ["אחרי המשחק", `${c.last.mine}:${c.last.his} נגד ${c.last.foe}. כולם חזרו לבר.`] : ["הסיפור ממשיך", c.m ? `מחר נגד ${c.foe}. ${c.m.label}.` : "העונה נגמרה."]);

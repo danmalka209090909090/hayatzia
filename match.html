@@ -55,7 +55,7 @@ if (DEMO) { Season.start(DEMO, +ask_.get("seed") || 5); for (let i = +ask_.get("
 if (!Season.state || Season.state.over) { if (!DEMO) location.replace("bar.html"); Season.start(team, 5); }
 const M = Season.next(), G = Season.match(M);
 /* מה שהוחלט בבר: איך באים, ומה קורה ביציע בזכות הסיפור */
-const TALE = (() => { try { const s = !DEMO && JSON.parse(localStorage.getItem("yatzia.story"))?.[team]; return { ...(s?.plan?.key === `${Season.state.year}-${M.round}` && s.plan), line: s?.facts?.match }; } catch { return {}; } })();
+const TALE = (() => { try { const s = !DEMO && JSON.parse(localStorage.getItem("yatzia.story"))?.[team]; return { ...(s?.plan?.key === `${Season.state.year}-${M.round}` && s.plan), line: s?.facts?.match, drum: !!s?.gear?.drum }; } catch { return {}; } })();
 </script>
 <script src="ground.js"></script>
 <script src="crowd.js"></script>
@@ -81,7 +81,7 @@ const SAY = {
 const score = [0, 0], lead = () => (M.us ? score[0] - score[1] : score[1] - score[0]), S = { t: 0, run: false, fast: false, over: false, noise: 0.5, clock: "", quiet: 0 };
 const tell = (text, cry) => { $("event").textContent = text; clearTimeout(tell.t); tell.t = setTimeout(() => { $("event").textContent = ""; }, 5200); if (cry) { $("shout").textContent = cry; clearTimeout(tell.c); tell.c = setTimeout(() => { $("shout").textContent = ""; }, 2300); } };
 const board = () => { $("digits").textContent = `${score[1]} - ${score[0]}`; drawScreen(score, S.clock || "הפתיחה"); };
-function calm() { const d = lead(); mood(0, SING, Math.max(0.55, Math.min(1, (TALE.how === "voice" ? 0.78 : 0.66) + M.size * 0.06 + d * 0.08))); mood(1, SING, Math.max(0.35, Math.min(0.95, 0.6 - d * 0.1))); mood(2, WATCH, 0.15); }
+function calm() { const d = lead(); mood(0, SING, Math.max(0.55, Math.min(1, (TALE.how === "voice" ? 0.78 : 0.66) + (TALE.drum ? 0.05 : 0) + M.size * 0.06 + d * 0.08))); mood(1, SING, Math.max(0.35, Math.min(0.95, 0.6 - d * 0.1))); mood(2, WATCH, 0.15); }
 function joy(ours, seconds, hall = true) { mood(ours ? 0 : 1, GOAL, 1); mood(ours ? 1 : 0, SAD, 1); if (hall) mood(2, ours === M.us ? GOAL : SAD, 1); if (ours) { S.noise = 1.3; roar(2.6); later(0.5, () => roar(2)); thud(1); } else { S.noise = 0.15; S.quiet = 4.5; roar(0.5); } later(ours ? seconds : 4.2, calm); }
 
 /* ---------- מהלך המשחק ---------- */

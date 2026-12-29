@@ -57,12 +57,13 @@ const chip = n => { const c = Season.club(n), i = el("i", { className: "chip" })
 
 /* ---------- המשרד ---------- */
 let tab = "home", which = null, looking = null;
-const TABS = { home: "הקבוצה", table: "טבלה", mine: "המשחקים שלנו", rounds: "כל המחזורים", past: "עונות קודמות" };
+const money = n => `${n < 0 ? "-" : ""}${num(Math.abs(n))} ₪`;
+const TABS = { home: "הקבוצה", ...(TALE?.cash != null && { cash: "הקופה" }), table: "טבלה", mine: "המשחקים שלנו", rounds: "כל המחזורים", past: "עונות קודמות" };
 function show(name = tab) {
   tab = name; const S = Season.state, L = Season.mine(), t = Season.table(L.kind), rank = t.findIndex(r => r.name === TEAM) + 1;
   $("org").textContent = ORG; $("who").textContent = `${hero.name ? hero.name + ", מנהל הארגון · " : ""}${TEAM} · עונת ${year(S.year)} · ${L.kind === "A" ? "ליגת העל" : "הליגה הלאומית"}${t[0].p ? `, מקום ${rank}` : ""}`;
   $("nav").replaceChildren(...Object.entries(TABS).map(([k, text]) => { const b = el("button", { type: "button", textContent: text, onclick: () => { which = looking = null; show(k); } }); if (k === tab) b.setAttribute("aria-current", "page"); return b; }));
-  $("page").replaceChildren(...{ home, table: tablePage, mine: minePage, rounds: roundsPage, past: pastPage }[tab]()); scrollTo(0, 0);
+  $("page").replaceChildren(...{ home, cash: cashPage, table: tablePage, mine: minePage, rounds: roundsPage, past: pastPage }[tab]()); scrollTo(0, 0);
 }
 const card = (title, ...kids) => el("section", { className: "card" }, title && el("h2", { textContent: title }), ...kids);
 const fact = (name, value) => el("span", {}, name + " ", el("b", { textContent: value }));
@@ -73,6 +74,12 @@ function home() {
   return [el("div", { className: "next" }, el("small", { textContent: `${m.label} · מחזור ${m.round}` }), el("b", { textContent: `${m.home} נגד ${m.away}` }), el("small", { textContent: `${DATE.format(Season.date(m.day))}, ${m.ground}` })),
     ...(TALE?.msgs || []).map(x => el("div", { className: "msg" }, el("b", { textContent: x.who }), x.text)), !TALE?.msgs?.length && el("p", { textContent: "אין הודעות. נדיר." }), ...S.news.slice(0, 3).map(n => el("div", { className: "msg news_" }, el("b", { textContent: "חדשות הליגה" }), n.text)),
     el("p", {}, el("a", { className: "btn", href: "clothes.html", target: "_top", textContent: "להחליף בגדים" }))].filter(Boolean);
+}
+function cashPage() {
+  const T = TALE, gear = { drum: "תוף חדש", flag: "דגל ענק", store: "מחסן נעול" }, own = Object.keys(T.gear || {}).map(k => gear[k]);
+  return [card(null, el("small", { textContent: "בקופה של הארגון" }), el("h1", { textContent: money(T.cash), style: `margin:2px 0 10px;font-variant-numeric:tabular-nums${T.cash < 0 ? ";color:#ff8a8e" : ""}` }), el("div", { className: "facts" }, fact("חברים", num(T.members)), fact("צעיפים במלאי", T.stock.scarf), fact("חולצות במלאי", T.stock.shirt), T.loan && fact("חוב למוטי", money(1800)), own.length && fact("ציוד", own.join(", ")))),
+    card("מה נכנס ומה יצא", T.book.length ? el("table", { className: "list" }, el("tbody", {}, ...T.book.slice(0, 20).map(b => el("tr", {}, el("td", { className: "n", textContent: b.text }), el("td", {}, el("span", { className: "res " + (b.n > 0 ? "w" : "l"), textContent: (b.n > 0 ? "+" : "-") + num(Math.abs(b.n)) })))))) : el("p", { textContent: "עוד לא זז שקל. לענייני כסף מדברים עם ניר בבר." })),
+    T.crew.length && card("מי שקיבלת לארגון", el("p", { textContent: T.crew.map(x => x.name + (x.trial ? " (בניסיון)" : "")).join(", ") }))].filter(Boolean);
 }
 /* אילו מקומות נותנים מה. מחזיקת הגביע מקבלת כרטיס משלה, לכן זה לפי הטבלה בלבד */
 function zone(kind, i, n) { return kind === "A" ? (i === 0 ? "z-c" : i < 3 ? "z-e" : i >= n - 2 ? "z-d" : "") : i < 2 ? "z-u" : i >= n - 2 ? "z-d" : ""; }

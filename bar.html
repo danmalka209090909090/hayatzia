@@ -15,6 +15,7 @@
   כבוד<div class="bar"><i id="m-respect" style="background:#f2b01e"></i></div>
   נאמנות<div class="bar"><i id="m-loyalty" style="background:#3fae6a"></i></div>
   חום מהמשטרה<div class="bar" style="margin-bottom:2px"><i id="m-heat" style="background:#4f8cff"></i></div>
+  <div id="cash" hidden style="border-top:1px solid #4a4453;margin-top:7px;padding-top:6px">הקופה <b id="cashN" style="font-size:15px;font-variant-numeric:tabular-nums"></b></div>
 </div>
 <button type="button" id="prompt" hidden></button>
 <div id="talk" hidden><div id="line" role="status"></div><div id="answers"></div></div>
@@ -66,6 +67,9 @@ async function loadPeople() {
     outfit(p, { ...plainLook, ...c.look });
     people[id] = new Actor(id, c.name, p, ...c.at); people[id].shape = c.shape;
     tick(); await breath();
+  }
+  if (STORY) for (const [id, base, x] of [["new1", pickBase(7, 6), 61], ["new2", pickBase(1, 4), 63]]) {   // שני גופים לאנשים שמצטרפים לארגון, הסיפור מלביש אותם
+    const a = people[id] = new Actor(id, "", await makePerson(base, makeLayers(2048, 1024)), x, 60, 0); outfit(a.person, plainLook); a.shape = id === "new1" ? { nose: 0.92, jaw: 1.06, head: 1.02 } : { nose: 1.14, jaw: 0.94, head: 0.98 }; a.gone = true; a.root.visible = false; await breath();
   }
   for (const base of Object.values(bases)) for (const t of [...Object.values((await base).skin), (await base).lashes?.texture]) t?.dispose();   // הבגדים כבר צבועים, אפשר לפנות זיכרון
 }
@@ -269,7 +273,7 @@ async function drumGame() {
 
 /* ---------- שליטה ---------- */
 const keys = new Set(), MOVE = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r" };
-let near = null, camYaw = Math.PI, camPitch = 0.2, drag = null, focus = null, pending = null;
+let near = null, camYaw = Math.PI, camPitch = 0.2, about = null, peek = false, drag = null, focus = null, pending = null;
 function interact(thing) {
   if (!thing) return;
   if (thing instanceof Actor) { if (mode === "walk" && !thing.gone && !thing.path.length) talk(thing, STORY ? Story.onTalk : SCRIPTS[thing.id]); }
@@ -294,7 +298,7 @@ stage.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY
 addEventListener("pointermove", e => {
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY;
-  if (drag.far > 6) { camYaw -= dx * 0.006; camPitch = Math.max(-0.15, Math.min(0.75, camPitch + dy * 0.004)); }
+  if (drag.far > 6) { peek = true; camYaw -= dx * 0.006; camPitch = Math.max(-0.15, Math.min(0.75, camPitch + dy * 0.004)); }
 });
 addEventListener("pointerup", e => {
   const click = drag && drag.far <= 6; drag = null; if (!click) return;
@@ -314,20 +318,24 @@ addEventListener("pointerup", e => {
   if (p) { pending = null; me.goTo(Math.max(-ROOM.w / 2 + 0.4, Math.min(ROOM.w / 2 - 0.4, p.x)), Math.max(-ROOM.d / 2 + 0.4, Math.min(ROOM.d / 2 - 0.4, p.z))); }
 });
 
+/* מסובב את המסך לאט אל כיוון, בדרך הקצרה */
+function swing(to, k) { const t = to - camYaw; camYaw += Math.atan2(Math.sin(t), Math.cos(t)) * Math.min(1, k); }
 function walk(dt) {
   const can = mode === "walk" || mode === "choose";
   if (can && keys.size) {
     const f = (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0), s = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0);
     if (f || s) {
       me.path = []; pending = null; me.moving = true;
-      if (!drag) camYaw -= s * (f < 0 ? -1 : 1) * 1.5 * dt;   // המסך מסתובב לבד עם ההליכה, בלי עכבר
-      const a = camYaw + Math.atan2(-s, f), dx = Math.sin(a) * me.speed * dt, dz = Math.cos(a) * me.speed * dt; me.yaw = a;
+      if (!drag) peek = false; let a;                     // המסך תמיד מאחורי הגב, בלי עכבר
+      if (f < 0) { about ??= camYaw + Math.PI; about -= s * 1.8 * dt; a = about; if (!drag) swing(a, dt * 4.5); }   // אחורה: מסתובבים והולכים לשם
+      else { about = null; if (!drag) camYaw -= s * (f ? 1.9 : 2.4) * dt; a = camYaw - s * (f ? 0.3 : 0.55); }
+      const dx = Math.sin(a) * me.speed * dt, dz = Math.cos(a) * me.speed * dt; me.yaw = a;
       if (!solid(me.x + dx, me.z, 0.25) && !crowded(me.x + dx, me.z)) me.root.position.x += dx;
       if (!solid(me.x, me.z + dz, 0.25) && !crowded(me.x, me.z + dz)) me.root.position.z += dz;
       return;
     }
   }
-  me.moving = me.path.length > 0;
+  about = null; me.moving = me.path.length > 0; if (me.moving && !drag) peek = false;
   if (pending && Math.hypot(me.x - pending.x, me.z - pending.z) < 1.35) { const t = pending; pending = null; me.path = []; interact(t); }
 }
 function nearest() {
@@ -354,7 +362,7 @@ function film(dt) {
     const dist = 2.5, c = Math.cos(camPitch);
     wantAim.set(me.x + Math.cos(camYaw) * -0.32, 1.5, me.z + Math.sin(camYaw) * 0.32);
     wantEye.set(wantAim.x - Math.sin(camYaw) * dist * c, 1.55 + Math.sin(camPitch) * dist, wantAim.z - Math.cos(camYaw) * dist * c); inside(wantEye); soft = 11;
-    if (me.path.length && !drag) { let t = me.yaw - camYaw; t = Math.atan2(Math.sin(t), Math.cos(t)); camYaw += t * Math.min(1, dt * 1.1); }
+    if (!drag && !peek && !keys.size) swing(me.yaw, dt * (me.path.length ? 3 : 2.4));
   }
   const k = 1 - Math.exp(-dt * soft); eye.lerp(wantEye, k); aim.lerp(wantAim, k);
   camera.position.copy(eye); camera.lookAt(aim); camera.updateMatrixWorld();
