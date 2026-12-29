@@ -1,10 +1,10 @@
 /* הקהל ביציעים. מי שקרוב למצלמה הוא אדם תלת ממדי מלא שזז, וכל השאר תמונות של אותם אנשים בדיוק,
    שצולמו כאן בטעינה מכל הכיוונים ובכל התנוחות. ככה כל האצטדיון מלא והמחשב לא נתקע */
 "use strict";
-const FANS = [], VIEWS = 5, POSES = 8, CELL_W = 128, CELL_H = 224, COLS = 32, KINDS = 17, CELL_M = 1.3, NEAR = 8.5, NEAR_MAX = 26;
-setMoves([["idle", IDLE_], ["clapStand", 64], ["pumpStand", 64], ["upStand", 64], ["booStand", 64], ["headStand", WALK_], ["flagStand", 64], ["flareStand", WALK_], ["sit", 1]]);
+const FANS = [], VIEWS = 5, POSES = 8, CELL_W = 128, CELL_H = 224, COLS = 32, KINDS = 18, CELL_M = 1.3, NEAR = 8.5, NEAR_MAX = 26;
+setMoves([["idle", IDLE_], ["clapStand", 64], ["pumpStand", 64], ["upStand", 64], ["booStand", 64], ["headStand", WALK_], ["flagStand", 64], ["flareStand", WALK_], ["sit", 1], ["walk", WALK_], ["run", WALK_], ["runUp", WALK_]]);
 /* מצב הרוח של כל קבוצת קהל: 0 שלנו, 1 האולטראס שלהם, 2 שאר הקהל הביתי, 3 סדרנים */
-const MOOD = { now: [1, 1, 0, 0], was: [0, 0, 0, 0], since: [9, 9, 9, 9], level: [0.7, 0.6, 0.1, 0] }, WATCH = 0, SING = 1, GOAL = 2, SAD = 3, BOO = 4, CLAP = 5;
+const MOOD = { now: [1, 1, 0, 0], was: [0, 0, 0, 0], since: [9, 9, 9, 9], level: [0.7, 0.6, 0.1, 0] }, WATCH = 0, SING = 1, GOAL = 2, SAD = 3, BOO = 4, CLAP = 5, DOWN = 6;
 function mood(side, mode, level = MOOD.level[side]) { MOOD.level[side] = level; if (MOOD.now[side] === mode) return; MOOD.was[side] = MOOD.now[side]; MOOD.now[side] = mode; MOOD.since[side] = 0; }
 const modeOf = p => (MOOD.since[p.side] > p.phase * 0.8 ? MOOD.now[p.side] : MOOD.was[p.side]);
 
@@ -41,7 +41,8 @@ void main() {
   else if (mode < 2.5) { pose = keen < .9 ? 5. : 3.; jump = abs(sin(uTime * (6. + phase * 1.5) + phase * 20.)) * .32 * exp(-since * .12); }
   else if (mode < 3.5) pose = keen < .62 ? 6. : 0.;
   else if (mode < 4.5) pose = keen < .7 ? (fract(uTime * 1.7 + phase) > .5 ? 3. : 4.) : 0.;
-  else pose = fract(uTime * 2.3 + phase) > .5 ? 1. : 2.;
+  else if (mode < 5.5) pose = fract(uTime * 2.3 + phase) > .5 ? 1. : 2.;
+  else pose = keen < .95 ? 7. : 0.;
   if (iSide.y > 1.5) { pose = iSide.y > 2.5 ? 0. : 5.; jump = 0.; }
   vec2 to = cameraPosition.xz - iAt.xz; float rel = yaw - atan(to.x, to.y); rel = atan(sin(rel), cos(rel)); float view = floor(abs(rel) / .785398 + .5), flip = rel < 0. ? -1. : 1.;
   float n = kind * 40. + pose * 5. + view; vCell = vec2(mod(n, 32.), floor(n / 32.)); vUv = vec2(position.x * flip + .5, position.y); vLow = position.y; vTint = .82 + fract(phase * 13.) * .3;
@@ -58,7 +59,8 @@ void main() {
 
 /* ---------- מי יושב איפה ---------- */
 const EYE = (() => { const s = stands[OURS], r = Math.min(s.rows.length - 2, Math.round(s.rows.length * 0.36)), [y, d] = s.rows[r]; return new THREE.Vector3(-LX - 8 - d - 0.4, y + 1.98, -3.2); })();   // המקום שלך ביציע
-const kinds = [];                                        // 0 עד 7 שלנו, 8 עד 11 קהל ביתי, 12 עד 15 אוהדי היריבה, 16 סדרנים
+const kinds = [];                                        // 0 עד 7 שלנו, 8 עד 11 קהל ביתי, 12 עד 15 אוהדי היריבה, 16 סדרנים, 17 שוטרים
+const GUARD_ = [];                                       // הסדרנים והשוטרים, שמורים לריצה על הדשא
 function place(seat, side, kind, extra) { const p = { x: seat.x + (Math.random() - 0.5) * 0.12, y: seat.y, z: seat.z + (Math.random() - 0.5) * 0.12, yaw: seat.yaw + (Math.random() - 0.5) * 0.22, side, kind, seat, tall: 0.95 + Math.random() * 0.1, wide: 0.95 + Math.random() * 0.12, move: "idle", last: "idle", mix: 0, phase: Math.random(), keen: Math.random(), pace: 0.94 + Math.random() * 0.12, walked: Math.random() * 9, hidden: false, ...extra }; p.floor = p.y; p.no = FANS.length; FANS.push(p); return p; }
 function seatEveryone() {
   const pick = list => list[Math.floor(Math.random() * list.length)], shuffle = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
@@ -81,10 +83,11 @@ async function loadFans(tick) {
   const all = others.slice(), designs = Object.keys(DESIGNS).filter(d => d !== look.design), foe = Season.club(M.foe), plain = (colors, o) => ({ ...plainLook, plain: true, colors, ...o });
   const hairs = ["טבעי", "שחור", "חום", "טבעי", "אפור", "שחור", "חום", "טבעי"], pants = ["#151515", "#1d2a4a", "#39424a", "#1d2a4a", "#6b6e76"], tee = (c, i) => plain([c.color, i % 2 ? c.color2 : c.color, c.color2], { design: i % 2 ? "הקבוצתית" : "הקלאסית", pants: pants[i % 5], hairColor: hairs[(i * 3) % 8], skin: ["טבעי", "שזוף", "בהיר", "חום"][i % 4] });
   const looks = [...Array.from({ length: 8 }, (_, i) => [i, { ...plainLook, design: designs[(i * 3) % designs.length], hairColor: hairs[i], pants: pants[i % 5], shoes: "#151515", skin: ["טבעי", "שזוף", "טבעי", "בהיר", "חום"][i % 5], mask: ["בלי", "בלי", "שחורה", "בלי", "בלי", "בצבעי הקבוצה", "בלי", "בלי"][i] }]),
-    [0, tee(HOME, 0)], [3, tee(HOME, 1)], [1, plain(["#39424a"], { pants: "#1d2a4a" })], [4, plain(["#8d8f94"], { hairColor: "אפור" })], [2, tee(foe, 2)], [5, tee(foe, 3)], [6, plain(["#1a1b1f"], { pants: "#151515" })], [1, plain(["#565b63"], { hairColor: "שחור" })], [3, plain(["#e8641b", "#1b1c20"], { design: "שרוולים", pants: "#151515" })]];
+    [0, tee(HOME, 0)], [3, tee(HOME, 1)], [1, plain(["#39424a"], { pants: "#1d2a4a" })], [4, plain(["#8d8f94"], { hairColor: "אפור" })], [2, tee(foe, 2)], [5, tee(foe, 3)], [6, plain(["#1a1b1f"], { pants: "#151515" })], [1, plain(["#565b63"], { hairColor: "שחור" })], [3, plain(["#e8641b", "#1b1c20"], { design: "שרוולים", pants: "#151515" })], [4, plain(["#b9c71c", "#1b2436", "#1b2436"], { design: "שרוולים", pants: "#161c2b", shoes: "#101010" })]];
+  const run = await motion("m_run_neutral.max.fbx"); for (const i of new Set(looks.map(([k]) => all[k % all.length]).concat(look.character))) (await loadBase(i)).motions.run = run;
   for (const [kind, [i, o]] of looks.entries()) {
     const list = await dressFlock(all[i % all.length], o, kind < 8 ? NEAR_MAX : 1, 1024), group = list[0].group, scarfed = kind < 8 && kind % 3 !== 2 && kind !== 5; CROWD.length = 0; flock.length = 0; group.people = [];
-    picture(kind, group, scarfed); if (kind < 8) kinds[kind] = Object.assign(group, { scarfed }); else for (const m of group.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose(); for (const l of Object.values(group.layers)) l.target.dispose(); } tick(); await breath();
+    picture(kind, group, scarfed); if (kind < 8) kinds[kind] = Object.assign(group, { scarfed }); else if (kind > 15) GUARD_.push(group); else for (const m of group.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose(); for (const l of Object.values(group.layers)) l.target.dispose(); } tick(); await breath();
   }
   flock.push(...kinds);
 }
@@ -119,15 +122,15 @@ function wave(dt, beat) {
 
 /* ---------- כל תמונה ---------- */
 let turn_ = 0; const nearNow = new Set();
-const posed = p => (p.job === "hold" && !SHOW.cards ? 3 : 2);   // 2: ידיים למעלה, 3: עומד מתחת לבד
+const posed = p => (p.job === "away" ? 1 : p.job === "hold" && !SHOW.cards ? 3 : 2);   // 2: ידיים למעלה, 3: עומד מתחת לבד
 function chooseNear() {                                  // מי קרוב עכשיו, והופך לאדם מלא
-  const c = camera.position, found = []; for (const p of FANS) { if (p.side) continue; const d = (p.x - c.x) ** 2 + (p.y + 1 - c.y) ** 2 + (p.z - c.z) ** 2; if (d < NEAR * NEAR) found.push([d, p]); } found.sort((a, b) => a[0] - b[0]);
+  const c = camera.position, found = []; for (const p of FANS) { if (p.side || p.job === "away") continue; const d = (p.x - c.x) ** 2 + (p.y + 1 - c.y) ** 2 + (p.z - c.z) ** 2; if (d < NEAR * NEAR) found.push([d, p]); } found.sort((a, b) => a[0] - b[0]);
   for (const g of kinds) g.people = []; const next = new Set(); for (const [, p] of found) { const g = kinds[p.kind]; if (g.people.length < NEAR_MAX) { p.group = g; g.people.push(p); next.add(p); } }
   let changed = false; for (const p of nearNow) if (!next.has(p)) { hideAt.setY(p.no, p.job ? posed(p) : 0); changed = true; } for (const p of next) if (!nearNow.has(p)) { hideAt.setY(p.no, 1); p.mix = 0; changed = true; } if (changed) hideAt.needsUpdate = true; nearNow.clear(); for (const p of next) nearNow.add(p);
 }
 function wants(p) {                                      // אותם כללים כמו בתמונות, כדי שלא יראו הבדל
   if (p.job === "hold") return "upStand"; if (p.job) return p.job + "Stand"; const mode = modeOf(p), level = MOOD.level[0];
-  return mode === WATCH ? "idle" : mode === SING ? (p.keen < level ? (p.phase < 0.5 ? "clapStand" : "pumpStand") : "idle") : mode === GOAL ? (p.keen < 0.9 ? "upStand" : "pumpStand") : mode === SAD ? (p.keen < 0.62 ? "headStand" : "idle") : mode === BOO ? (p.keen < 0.7 ? "booStand" : "idle") : "clapStand";
+  return mode === WATCH ? "idle" : mode === SING ? (p.keen < level ? (p.phase < 0.5 ? "clapStand" : "pumpStand") : "idle") : mode === GOAL ? (p.keen < 0.9 ? "upStand" : "pumpStand") : mode === SAD ? (p.keen < 0.62 ? "headStand" : "idle") : mode === DOWN ? (p.keen < 0.95 ? "sit" : "idle") : mode === BOO ? (p.keen < 0.7 ? "booStand" : "idle") : "clapStand";
 }
 function liveStands(dt, beat, fire) {
   for (let i = 0; i < 4; i++) MOOD.since[i] += dt; const u = cardMat.uniforms; u.uBeat.value = beat; u.uTime.value = (u.uTime.value + dt) % 1000; u.uFire.value += (fire - u.uFire.value) * Math.min(1, dt * 3); if (turn_++ % 6 === 0) chooseNear(); const time = u.uTime.value;

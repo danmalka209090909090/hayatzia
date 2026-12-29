@@ -53,11 +53,11 @@ const record = index => recorded[index] || (recorded[index] = recordMoves(index)
 const recordMoves = async index => bakeMoves(await loadBase(index), MOVES, crowdFrame);
 /* איך עומד אדם בקהל בתמונה אחת של תנועה */
 function crowdFrame(name, i, n, { act, mixer, model, arms }) {
-  const still = name === "idle" || name === "sit" || name.endsWith("Stand"), a = still ? act.idle : act.walk, k = i / n, d = a.getClip().duration, loops = n / WALK_;
+  const still = name === "idle" || name === "sit" || name.endsWith("Stand"), a = still ? act.idle : name.startsWith("run") && act.run || act.walk, k = i / n, d = a.getClip().duration, loops = n / WALK_;
   if (!i) { mixer.stopAllAction(); a.reset().play(); } a.time = still ? (name === "idle" ? k * d : 0.6 + Math.sin(k * Math.PI * 2) * 0.35) : (k * loops * d) % d; mixer.update(0);
   model.position.y = name === "sit" ? -0.43 : 0; model.updateMatrixWorld(true);
   if (name === "sit") for (const [s, x] of [["L", 0.12], ["R", -0.12]]) { const [t, c, f] = ["Thigh", "Calf", "Foot"].map(b => model.getObjectByName(`Bip01_${s}_${b}`)); aim_(t, c, [x, -0.05, 1]); aim_(c, f, [0, -1, 0.12]); }
-  else pose(arms, name.replace("Stand", ""), k * loops * 2 % 2); model.updateMatrixWorld(true);
+  else pose(arms, name === "runUp" ? "up" : name.replace("Stand", ""), k * loops * 2 % 2); model.updateMatrixWorld(true);
 }
 async function bakeMoves(base, table, frame_) {
   const model = THREE.SkeletonUtils.clone(base.model), holder = new THREE.Group(); holder.add(model); model.position.set(0, 0, 0); model.rotation.set(0, 0, 0);

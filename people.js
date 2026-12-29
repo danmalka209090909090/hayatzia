@@ -32,7 +32,7 @@ class Actor {
       else { this.root.position.x += dx / d * step; this.root.position.z += dz / d * step; this.yaw = Math.atan2(dx, dz); }
       this.moving = true;
     } else if (this !== me && !this.led) this.moving = false;   // led: צועד עם הקהל
-    if (this.act !== "cheer" || this.moving) this.play(this.moving ? "walk" : "idle");
+    if (this.act !== "cheer" || this.moving) this.play(this.moving ? (this.running && this.person.acts.run ? "run" : "walk") : "idle"); if (this.act === "run") this.person.acts.run.timeScale = this.speed / 3.4;
     if (this.act === "walk") this.person.acts.walk.timeScale = this.speed / 1.35;
     let turn = this.yaw - this.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.root.rotation.y += turn * Math.min(1, dt * 9);

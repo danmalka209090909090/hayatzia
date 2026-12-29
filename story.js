@@ -69,6 +69,7 @@ async function beat(id, script, text, comes) {
 async function onTalk(a) {
   if (waiting?.id === a.id) { const w = waiting; waiting = null; await w.script(a); w.done(); return; }
   if (rich() && a.id === (here("nir") ? "nir" : "moti")) return desk(a.id);
+  if (SITE.small) return cellTalk(a);
   if (a.who) return says(a.id, fresh("crew" + a.who.name, a.who.talk || TALK));
   await smalltalk(a.id);
 }
@@ -417,7 +418,7 @@ async function gather() {
   for (const a of cast()) if (!a.gone) a.face = me; shot = FACE;
 }
 async function cheer(lines) {
-  $("talk").hidden = true; shot = WIDE; for (const a of [...cast(), me]) if (!a.gone) { a.face = null; a.person.acts.cheer.timeScale = 0.9 + Math.random() * 0.2; a.play("cheer"); } roar(0.7);
+  $("talk").hidden = true; shot = SITE.small ? { from: [2.5, 1.95, -1.9], to: [-0.8, 1.25, 0.7] } : WIDE; for (const a of [...cast(), me]) if (!a.gone) { a.face = null; a.person.acts.cheer.timeScale = 0.9 + Math.random() * 0.2; a.play("cheer"); } roar(0.7);
   for (const t of lines) { $("chant").textContent = t; await wait(1400); } await chorus(pick(THEIRS), pick([0, 2]), 2); for (const a of [...cast(), me]) if (a.act === "cheer") a.play("idle"); shot = null; mode = "walk";
 }
 /* איך באים למשחק. הבחירה נשמרת ומשפיעה ביציע */
@@ -469,12 +470,62 @@ async function after(r) {
     if (lost) { if (await choose("ראש למעלה. שבוע הבא אנחנו שם.", "מותר להיות עצובים. הערב יושבים.") === 0) { add("respect", 3); await says(teller, "ראש למעלה. בסדר. מחר. היום אני רק שותה."); } else { add("loyalty", 4); await says(teller, "תודה שאמרת את זה. תביא כיסא."); } }
     else if (win) { if (await choose("סיבוב על חשבוני!", "נהדר. מחר שוב עובדים.") === 0) { add("loyalty", 3); await says(here("moti") ? "moti" : teller, "על חשבונך? שמעתי. כולם שמעו."); } else { add("respect", 3); await says(teller, "תן לי לילה אחד, מנהל. לילה אחד."); } }
   }, null, Math.random() < 0.5);
+  await answerFor(r);
   await count(r, p);
   if (F.bet === r.key && r.d) { F.bet = null; const nir = who("nir"); await beat(nir, async () => { await says(nir, win ? `הגיע מגש כנאפה. מ${org(r.foe)}. עם פתק: 'קרה, אבל כבדו'.` : `אז… שלחתי להם כנאפה. ${org(r.foe)} החזירו תמונה של מגש ריק.`, win ? "דודו אכל חצי לפני שקראתי את הפתק." : "לפחות הם אמרו תודה. בפעם הבאה הם שולחים."); add("respect", win ? 4 : 1); }, win ? "ניר מחזיק מגש" : "ניר רוצה לספר לך משהו", true); } else if (F.bet === r.key) F.bet = null;
   if (F.dudu === "test" && here("dudu")) { F.dudu = win ? "with" : "wait"; await beat("dudu", async () => { await says("dudu", "אמרת משחק אחד. ספרתי.", win ? "אז בסדר. ניצחון זה ניצחון. ומה שעשית מול היציע… בסדר, אמרתי." : "לא ניצחנו. אבל לא הורדת את המגפון אפילו לרגע. את זה גם ספרתי."); add("loyalty", 5); if (!win) F.dudu = "with"; }, "דודו הבטיח לך תשובה", true); }
   const all = Season.state.news, news = all.filter(n => n.day === all[0]?.day).map(n => n.text).find(t => /פירקה|לקחה|פלייאוף|תיקו \d/.test(t)); if (news && here("moti")) message("מוטי הברמן", `בטלוויזיה אמרו: ${news}`);
   st.count = (st.count || 0) + 1; save();
 }
+
+/* ---------- המחיר של מה שעשית ביציע (acts.js שומר, וכאן משלמים) ---------- */
+async function answerFor(r) {
+  const d = st.stand; if (!d || d.key !== r.key || d.told) return; d.told = 1; const size = c.last && st.plan?.size || 1, n = d.caught || 0, who = some("nir"), hard = d.run && !d.party;
+  add("respect", Math.min(4, d.lift + (d.cheer > 2 ? 1 : 0)) + (d.run ? (d.party ? 4 : 7) : 0) + (d.jail === "stood" ? 8 : 0)); add("loyalty", Math.min(3, d.lift) + (d.run ? 3 : 0)); add("heat", d.throws * 6 + (hard ? 20 : d.run ? 7 : 0) + (d.jail === "fight" ? 8 : 0));
+  if (d.hunted) later(1 + Math.floor(Math.random() * 3), "hunted"); const fine = d.throws * (400 + size * 150) + (hard ? 1800 + size * 400 : d.run ? 500 : 0);
+  if (!d.throws && !d.run) { if (d.lift && Math.random() < 0.6) await beat(anyone("dudu", "omer", "roi"), a => says(a.id, fresh("lift", ["כשהורדת את כולם למטה… שמעתי את הדשא. ואז הכול התפוצץ.", "הברכיים שלי עוד רועדות מהקפיצה ההיא.", "ילד לידי שאל אם זה רעידת אדמה. אמרתי לו, כן."])), null, true); return save(); }
+  if (fine) pay(-fine, hard ? "קנס על הפריצה למגרש" : d.run ? "קנס על החגיגה בדשא" : "קנס על האבוקות בדשא", true);
+  await beat(who, async () => {
+    await says(who, d.run ? (d.party ? "עוד יש לי דשא בנעליים. והגיע חשבון." : "ראיתי אותך רץ. מאה איש מאחוריך. הלב שלי עצר, וגם המשחק.") : `זרקנו ${d.throws > 1 ? "שוב ושוב" : "פעם אחת"}, והשופט עצר הכול.`, rich() ? `הקנס: ${nis(fine)}. הם לא חיכו אפילו לבוקר.` : "המכתב מההתאחדות כבר בדרך.");
+    if (await choose("אני לוקח את זה עליי.", "אף אחד לא נפגע. ממשיכים.") === 0) { add("respect", 3); await says(who, "ידעתי שתגיד את זה. בגלל זה הם רצו אחריך."); } else await says(who, "הפעם. בפעם הבאה אולי כן. תחשוב על זה.");
+    if (n) {
+      const sum = Math.min(3000, n * 150); await says(who, `ויש ${n === 1 ? "אחד שנעצר" : `${n} שנעצרו`}. המשפחות מתקשרות אליי.`, `עורך דין לכולם, ${nis(sum)}.`);
+      const v = await pickOf([can(sum) && ["הקופה משלמת. לא משאירים אף אחד.", 1], ["אני נוסע לתחנה, ויושב שם עד שכולם יוצאים.", 2], ["כל אחד ידע לאן הוא רץ.", 0]]); if (v === 1) { pay(-sum, "עורך דין לעצורים"); add("loyalty", 9); await says(who, "הם יצאו לפני הבוקר. אחד מהם בכה, ואמר שזה מהאבק."); } else if (v === 2) { add("loyalty", 6); add("heat", 3); await says(who, "ישבנו שם עד שבע בבוקר. היומנאי הביא לך קפה. הוא אוהד כדורסל."); } else { add("loyalty", -10); await says(who, "אני אגיד להם. אני לא אגיד להם שזה ממך."); }
+    }
+    if (hard) { st.members += 3; message("ניר", "שלושה ביקשו להצטרף אחרי מה שהיה. ושכנה אחת ביקשה שנעבור דירה."); }
+  }, who === "nir" ? "ניר מחזיק מכתב" : "הגיע מכתב", true); save();
+}
+
+/* ---------- תא המעצר: כמה דקות אמיתיות, שמתקצרות או מתארכות לפי מה שעושים ---------- */
+const COP = "new1", KID = "new2"; let mate_ = null;
+function locked() {
+  for (const id in people) away_(id, 3); mate_ = pick(["omer", "dudu", "roi"]); const cop = P(COP), kid = P(KID);
+  outfit(cop.person, { ...plainLook, plain: true, colors: ["#b9c71c", "#1b2436", "#1b2436"], design: "שרוולים", pants: "#161c2b", shoes: "#101010", hairColor: "אפור" }); outfit(kid.person, { ...plainLook, design: "הקבוצתית", build: "רזה", scarf: main }); cop.name = "רס\"ב חזן"; kid.name = "איתי"; cop.who = kid.who = null;
+  put_(COP, 0.5, -4.4, 0.3); put_(mate_, -1.9, 0.9, 2.2); put_(KID, 1.0, 0.9, -2.4); me.path = []; me.root.position.set(0.1, 0, -0.6); me.yaw = me.root.rotation.y = 0; camYaw = 0; if (!st.jail) { st.site = "bar"; save(); travel("bar.html"); }
+}
+const cellTalk = a => says(a.id, fresh("cell" + (a.id === mate_ ? "mate" : a.id), a.id === COP ? ["לשבת.", "יש לך עוד זמן. אני גם.", "הבן שלי ביציע שלכם. אל תגיד לו שאמרתי."] : a.id === KID ? ["זה תמיד ככה קר פה?", "ספרתי את הסורגים. חמישים ואחד.", "אמא שלי חושבת שאני בסרט."] : ["הספסל הזה עוצב על ידי מישהו ששונא אנשים.", "לקחו לי את השרוכים. מה אני אעשה איתם? אקשור מישהו?", "אתה יודע שהיינו כבר יכולים להיות בבר, כן?"]));
+async function jail() {
+  const j = st.jail, g = c.last && c.last.key === j.key ? c.last : null; let left = { fight: 230, hide: 190, quiet: 150, stood: 120, found: 150, ban: 180 }[j.how] || 150, out_ = false; if (j.party) left -= 40; if (j.broke && j.how !== "fight") left += 25;
+  const show = () => { $("goalText").textContent = left > 0 ? `משתחררים בעוד ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}` : "פותחים את הדלת"; }, time = n => { left = Math.max(8, left + n); show(); remember(n > 0 ? `עוד ${n} שניות בתא` : `${-n} שניות פחות`); }, tick = setInterval(() => { left = Math.max(0, left - 1); show(); }, 1000), m = mate_;
+  const cop = async f => { await free_(); mode = "scene"; const a = P(COP); a.path = [[0.5, -3.35]]; a.speed = 1.3; await Promise.race([me.goTo(0.4, -1.75, Math.PI), wait(4000)]); while (a.path.length) await wait(100); mode = "walk"; await talk(a, f); a.path = [[0.5, -4.4]]; }, idle = async s => { for (let i = 0; i < s * 5 && left > 0 && !out_; i++) await wait(200); };
+  show(); goalTarget = null; await wait(1500);
+  const LIST = {
+    name: () => cop(async a => { await says(a.id, "טלפון, שרוכים, חגורה. שם?"); const i = await choose(`${NAME}.`, "שותק."); if (i) { time(15); add("respect", 2); await says(a.id, "גם שתיקה אני רושם. יש לי טופס לזה."); } else await says(a.id, j.how === "fight" ? "אתה זה שהשתולל? נראית גבוה יותר במצלמה." : j.how === "stood" ? "אתה זה שירד לבד אל השוטרים. לא רואים את זה כל יום." : j.how === "ban" ? "עם כובע. חשבת שכובע יעזור." : "שב. זה ייקח כמה דקות."); }),
+    mate: () => beat(m, async a => { await says(a.id, j.how === "found" ? "גם אותי אספו. אמרו לי 'רק כמה שאלות'." : "ראיתי שלוקחים אותך, אז הלכתי אחריך. לא חשבתי על זה עד הסוף.", "פעם ראשונה שלך פה?"); if (await choose("כן. ואתה?", "אמור לי שזה שווה את זה.") === 0) await says(a.id, "פעם שנייה. בראשונה סתם שאלתי איפה השירותים."); else await says(a.id, "תשאל אותי עוד עשרים שנה. אני חושב שאספר את זה לנכדים."); add("loyalty", 2); }, `${P(m).name} מתקרב אליך`, true),
+    kid: () => beat(KID, async a => { await says(a.id, "אתה המנהל, נכון? אני איתי. בן תשע עשרה.", "אבא שלי יהרוג אותי. הידיים שלי לא מפסיקות."); if (await choose("שב לידי. אני אדבר איתו.", "תנשום. בבוקר זה כבר סיפור.") === 0) { add("loyalty", 6); st.members++; message("אבא של איתי", "תודה שישבת איתו. הוא מספר עליך כל היום. אני עדיין כועס."); await says(a.id, "באמת? …תודה. הן כבר פחות רועדות."); } else { add("respect", 2); await says(a.id, "סיפור. כן. סיפור טוב, לא?"); } }, "הילד בפינה מסתכל עליך", true),
+    sing: () => beat(m, async a => { await says(a.id, "שמעת? מהתא ליד. מישהו מתופף על הקיר.", "זה הקצב שלנו. אני נשבע לך."); if (await choose("עונים להם. על הסורגים, חזק.", "לא עכשיו. אני רוצה הביתה.") === 0) { mode = "scene"; for (let i = 0; i < 8; i++) { tone(410, 0.09, 0.3, "triangle", i * 0.4, 380); thud(i % 2 ? 0.3 : 0.7, i * 0.4); } await wait(3400); await cheer(["גם מפה", "שומעים אותנו!"]); add("loyalty", 6); mode = "talk"; time(20); await says(COP, "כתוב שם על הלוח: אין לשיר!", "…אבל אתם לא מזייפים. את זה אני מודה."); } else { time(-10); await says(a.id, "בסדר. אני עונה להם חלש. שיידעו שאנחנו פה."); } }, null, true),
+    radio: () => cop(async a => { if (g) await says(a.id, `אתה רוצה לדעת איך נגמר? ${g.d > 0 ? "ניצחתם" : g.d < 0 ? "הפסדתם" : "תיקו"}. ${Math.max(g.mine, g.his)}:${Math.min(g.mine, g.his)}. שמעתי ברדיו.`, g.d > 0 ? "אל תצעק. טוב, צעקה אחת." : g.d < 0 ? "לפחות פה לא יורד גשם." : "נקודה זה נקודה."); else await says(a.id, "הרדיו אומר שמחר יורד גשם. לך זה כבר לא משנה, נכון?"); if (await choose("תודה שסיפרת לי.", g?.d > 0 ? "יששששש!!!" : "אתה אוהד של מישהו?") === 1) await says(a.id, g?.d > 0 ? "אמרתי אחת!" : "של השקט."); }),
+    ask: () => cop(async a => { await says(a.id, j.how === "found" || j.how === "ban" ? "שאלה אחת, ואז נייר. מי עזר לך להסתתר?" : "שאלה אחת. מי פתח את השער של היציע?"); const i = await choose("אני. רק אני.", "לא ראיתי כלום.", "תשאל את המצלמות."); if (!i) { add("respect", 8); add("heat", 4); time(25); await says(a.id, "אתה יודע שאני רואה שזה לא נכון, כן? …רשמתי."); } else if (i === 1) { add("loyalty", 3); await says(a.id, "אף אחד לא רואה אף פעם כלום. מדהים איך אתם מוצאים את הכיסא."); } else { add("heat", 5); time(15); await says(a.id, "המצלמות מדברות יפה. יותר ממך."); } }),
+    call: () => cop(async a => { await says(a.id, "שיחה אחת. דקה. תבחר טוב."); const i = await pickOf([can(900) && [`לניר. שיביא עורך דין (${nis(900)})`, 1], ["לאמא. שלא תדאג.", 2], ["לששון. שישמור על החבר'ה.", 3]]); if (i === 1) { pay(-900, "עורך דין בלילה"); time(-70); await says(a.id, "העורך דין שלך כבר פה. הוא בפיג'מה. הוא צודק בכל מילה."); } else if (i === 2) { time(-20); await says(a.id, "היא ביקשה לדבר איתי. אמרתי לה שאכלת. תאכל משהו."); } else { add("loyalty", 5); await says(a.id, "מי זה הדוב? הוא אמר לי 'תשמור עליו', וניתק. לא יודע למה אמרתי לו 'כן'."); } }),
+    open: async () => { await free_(); tone(190, 0.05, 0.4, "square", 0, 90); await beat(m, async a => { await says(a.id, "אל תסתובב. הוא יצא לעשן, והמנעול… לא נסגר עד הסוף.", "אנחנו יכולים פשוט ללכת. עכשיו."); if (await choose("הולכים. בשקט. (מסוכן)", "יושבים. כמה דקות, ויוצאים מהדלת.") === 0) { if (Math.random() < 0.45) { out_ = true; later(1 + Math.floor(Math.random() * 2), "hunted"); add("heat", 14); await says(a.id, "אל תרוץ. תלך כאילו אתה עובד פה."); } else { time(70); add("heat", 7); whistle(); await says(COP, "ולאן אתם חושבים שאתם הולכים?", "הלכתי להביא לכם מים, אתם יודעים."); } } else { add("respect", 3); await says(COP, "ראיתי שהשארתי פתוח. וראיתי שנשארתם. את זה אני גם רושם."); time(-30); } }, null, true); }
+  };
+  const order = ["name", "mate", ...mix(["kid", "sing", "radio", "ask", "call"]), ...(Math.random() < 0.55 ? ["open"] : [])]; if (order.includes("open")) { order.pop(); order.splice(3 + Math.floor(Math.random() * 3), 0, "open"); }
+  for (const k of order) { if (left < 6 || out_) break; await LIST[k](); save(); if (!out_) await idle(5 + Math.random() * 6); }
+  while (left > 0 && !out_) await wait(300); clearInterval(tick);
+  if (!out_) { await cop(async a => { await says(a.id, "זהו. חתימה פה, ופה. שרוכים בשקית.", j.how === "ban" ? "ושלא תחזור עם כובע אחר." : "והרחקה מהמגרש. משחק אחד. אתה לא נכנס בשער, גם לא עם כובע."); if (await choose("חותם.", "חותם. ותודה על המים.") === 1) await says(a.id, "לך הביתה. …ותשירו חזק בשבת, הבן שלי שם."); }); st.ban = 1; }
+  st.jail = null; st.site = other("bar", "kiosk", "roof", "fire"); if (st.where) { st.where.site = st.site; st.where.moved = true; } save(); mode = "scene"; $("talk").hidden = $("prompt").hidden = $("goal").hidden = true; tone(190, 0.08, 0.8, "square", 0, 70); $("blackTitle").textContent = out_ ? "ברחתם" : "בחוץ"; $("blackSub").textContent = out_ ? "שני רחובות בהליכה, שלישי בריצה. הם ימצאו את השם שלך בטופס." : pick(["ארבע בבוקר. ששון ישן באוטו, והמנוע דולק.", "כולם חיכו לך בחוץ. מישהו הביא בורקס.", "האוויר בחוץ. לא ידעת שיש לו טעם."]); $("black").classList.add("on"); await wait(4200); travel("bar.html"); await new Promise(() => {});
+}
+async function arrested(how, title, sub) { st.jail = { how, key: c.last?.key }; st.site = "cell"; save(); mode = "scene"; $("talk").hidden = $("prompt").hidden = $("goal").hidden = true; whistle(); $("blackTitle").textContent = title; $("blackSub").textContent = sub; $("black").classList.add("on"); await wait(3200); travel("bar.html"); await new Promise(() => {}); }
 
 /* ---------- סוף עונה ---------- */
 async function ending() {
@@ -506,7 +557,7 @@ async function move(to, why) {
   $("blackTitle").textContent = `עוברים אל ${SITES[to].name}`; $("blackSub").textContent = why; $("goal").hidden = $("prompt").hidden = true; $("black").classList.add("on"); await wait(2600); travel("bar.html"); await new Promise(() => {});
 }
 const remember_ = site => { st.places = [site, ...(st.places || [])].slice(0, 6); };
-const open_ = site => !((st.shut?.[site] || 0) > st.turn) && !(site === "bar" && stats.heat > 62);
+const open_ = site => !SITES[site].small && !((st.shut?.[site] || 0) > st.turn) && !(site === "bar" && stats.heat > 62);
 const shut = (site, n) => { (st.shut ??= {})[site] = st.turn + n; };
 const other = (...want) => mix(want).find(s => s !== SITE_ID && open_(s)) || mix(Object.keys(SITES)).find(s => s !== SITE_ID && open_(s)) || "bar";
 const TWISTS = {
@@ -579,6 +630,13 @@ const TWISTS = {
 };
 /* דברים שחוזרים אליך אחרי שבוע או חודש, בגלל מה שבחרת */
 const DUE = {
+  hunted: () => ({ who: anyone("nir", "omer", "roi", "dudu"), run: async w => {
+    patrol(7); await says(w, "אל תסתובב. יש ניידת בחוץ. והם מחזיקים תמונה שלך, מהדשא.", "הם נכנסים עוד דקה. מה עושים?");
+    const v = await pickOf([[OUT() ? "נעלם בין הבניינים. (מסוכן)" : "יוצא מאחור, עכשיו. (מסוכן)", 1], ["הולך איתם. נגמר לברוח.", 2], can(1200) && [`עורך הדין יתקשר אליהם. (${nis(1200)})`, 3]]);
+    if (v === 1) { if (Math.random() < 0.5) { add("heat", 4); add("respect", 3); await says(w, "חיפשו רבע שעה. שאלו את כולם, ואף אחד לא מכיר אותך. גם אני לא.", "אבל הם יחזרו. הם תמיד חוזרים."); if (Math.random() < 0.4) later(2, "hunted"); } else { add("heat", 6); await says(w, "עצור! הם גם מאחור!"); await arrested("fight", "תפסו אותך", "שני רחובות. לזה הספקת."); } }
+    else if (v === 2) { add("respect", 4); add("heat", -8); await says(w, "אני בא אחריך. לא באותה ניידת, אבל אחריך."); await arrested("found", "הלכת איתם", "כולם עמדו בשקט עד שהניידת פנתה בפינה."); }
+    else { pay(-1200, "עורך דין"); add("heat", -10); await says(w, "הוא דיבר איתם שתי דקות. הם קיפלו את התמונה והלכו.", "אני לא יודע מה הוא אמר. אני רוצה שהוא יבוא לחתונה שלי."); }
+  } }),
   sick: d => ({ who: anyone("nir", "avi"), run: async w => { F.away[d.who] = st.turn + 1; const n = P(d.who).name; if (here(d.who)) away_(d.who, 6); await says(w, `${n} לא בא. ארבעים חום. מהגשם ההוא.`, "הוא שלח הקלטה שלו שר. אי אפשר להבין מילה."); if (await choose("עוברים אצלו בדרך, עם מרק.", "שינוח. נשלח לו הודעה.") === 0) add("loyalty", 5); message(n, "אני בסדר גמור. מי הביא מרק? הוא היה קר. תודה."); } }),
   neighbor: () => ({ who: anyone("roi", "avi"), run: async w => { if (F.neighbor === "friend") { add("loyalty", 5); add("heat", -6); await says(w, "זוכר את השכן בפיג'מה? השוטר בא לבניין, והשכן אמר לו: אין פה שום רעש, זה הטלוויזיה שלי.", "ואז הוא ביקש צעיף."); if (await choose("תן לו את שלי.", "תן לו לבחור.") === 0) add("respect", 3); } else { add("heat", 8); shut("roof", 6); await says(w, "השכן מקומה ארבע. הוא הדביק עלינו מודעה בכל הבניין. עם תמונה.", "התמונה דווקא יצאה טובה. אבל הגג סגור לנו לכמה זמן."); await choose("מגיע לנו.", "תביא לו פרחים. ואטמי אוזניים."); } } }),
   peace: () => ({ who: here("dudu") ? "dudu" : anyone("nir"), run: async w => { F.split = 0; await says(w, w === "dudu" ? "דיברנו. אני ורועי." : "דודו ורועי דיברו.", w === "dudu" ? "גיליתי שהבן דוד מכר את הכרטיס למישהו אחר. אז רועי צדק. אל תגיד לו שאמרתי." : "ישבו באוטו שעתיים. יצאו משם צוחקים. אף אחד לא מספר."); if (await choose("ככה זה אחים.", "בפעם הבאה, בלי צעקות.") === 0) add("loyalty", 5); else add("respect", 3); } }),
@@ -635,7 +693,9 @@ async function decide() {
 let leave = null;
 async function door() {
   if (!leave) return; const { m } = c; mode = "talk"; keys.clear(); me.path = []; me.moving = false; $("talk").hidden = false; const b = document.createElement("b"), s = document.createElement("span"); b.textContent = "למחרת"; s.textContent = m.us ? `${m.ground} מחכה. כולם כבר בחוץ, עם הדגלים.` : `האוטובוס מניע. הדרך ל${m.ground}, מול ${c.them}.`; $("line").replaceChildren(b, s);
-  const stay = SITE.tv ? "נשאר לראות פה, על המסך" : "נשאר לשמוע פה, ברדיו", i = await ask(m.us ? ["צועדים עם כולם לאצטדיון", "ישר ליציע", stay, "עוד לא"] : ["עולים לאוטובוס", stay, "עוד לא"]), go = m.us ? ["march", "match", "tv", ""][i] : ["match", "tv", ""][i]; $("talk").hidden = true; if (!go) { mode = "walk"; return; }
+  const stay = SITE.tv ? "נשאר לראות פה, על המסך" : "נשאר לשמוע פה, ברדיו"; if (st.ban) s.textContent = "חתמת על הרחקה. המשחק הזה בלעדיך, או עם כובע ותפילה.";
+  const i = await ask(st.ban ? ["כובע, משקפיים, ונכנס עם כולם (אסור)", stay, "עוד לא"] : m.us ? ["צועדים עם כולם לאצטדיון", "ישר ליציע", stay, "עוד לא"] : ["עולים לאוטובוס", stay, "עוד לא"]), go = m.us && !st.ban ? ["march", "match", "tv", ""][i] : ["match", "tv", ""][i]; $("talk").hidden = true; if (!go) { mode = "walk"; return; }
+  const sneak = st.ban && go === "match"; st.ban = 0; if (sneak && Math.random() < 0.35) { leave = null; add("heat", 8); st.saw = st.plan?.key; Season.finish(m, Season.match(m).score); context(); return arrested("ban", "זיהו אותך בשער", "המאבטח הסתכל בתמונה, ובך, ובתמונה."); }
   const l = leave; leave = null; if (go !== "tv") { st.saw = st.plan?.key; if (Math.random() < 0.6) st.site = other("bar", "kiosk", "fire", "roof"); } save(); if (go === "tv") { Season.finish(m, Season.match(m).score); save(); mode = "walk"; return l(); } mode = "scene"; $("black").classList.add("on"); $("blackTitle").textContent = m.us ? "יוצאים" : "על הכביש"; $("blackSub").textContent = ""; await wait(1000); location.href = go === "march" ? `march.html?match=${m.march}` : "match.html";
 }
 
@@ -651,8 +711,9 @@ function setup() {
   st = { v: 1, turn: 0, arc: {}, arcAt: {}, done: {}, recent: [], said: {}, msgs: [], facts: {}, book: [], stock: { scarf: 0, shirt: 0 }, price: { scarf: 40, shirt: 70 }, gear: {}, crew: [], later: [], members: 60, ...read(MINE)?.[team] }; F = st.facts; F.away ??= {}; Object.assign(stats, read(KEY)?.stats); delete stats.mood; context(); save(); badge(); showCash();
   item("door", SITE.exit[0], SITE.exit[1], new THREE.Group(), -4.2, 1.1, 4.25, 2.35, { way: true });
 }
-const title = () => (!F.opened ? ["סוף הקיץ", "עברו כמה חודשים מאז הערב הראשון שלך בבר. מחר מתחילה עונה חדשה."] : c.last && st.seen !== c.last.key ? ["אחרי המשחק", `${c.last.mine}:${c.last.his} נגד ${c.last.foe}. ${SITE.back}.`] : [SITE.name, c.m ? `${st.where?.site === SITE_ID ? st.where.why + " " : ""}מחר נגד ${c.foe}. ${c.m.label}.` : "העונה נגמרה."]);
+const title = () => (SITE.small ? ["תא המעצר", "שלושה קירות, סורגים, ומנורה שמהבהבת. כמה דקות, והן ארוכות."] : !F.opened ? ["סוף הקיץ", "עברו כמה חודשים מאז הערב הראשון שלך בבר. מחר מתחילה עונה חדשה."] : c.last && st.seen !== c.last.key ? ["אחרי המשחק", `${c.last.mine}:${c.last.his} נגד ${c.last.foe}. ${SITE.back}.`] : [SITE.name, c.m ? `${st.where?.site === SITE_ID ? st.where.why + " " : ""}מחר נגד ${c.foe}. ${c.m.label}.` : "העונה נגמרה."]);
 async function run() {
+  if (SITE.small) return jail();
   let ready_ = F.opened && c.m && st.plan?.key === `${Season.state.year}-${c.m.round}`;   // כבר החלטתם איך באים, נשאר רק לצאת
   if (ready_) arrange(ALL_);
   if (!F.opened) { await opening(); ready_ = true; }
@@ -664,5 +725,5 @@ async function run() {
     await free_(); goal(`כשאתה מוכן, ${SITE.leave}`, ITEMS.door); await new Promise(done => { leave = done; });
   }
 }
-return { setup, run, title, onTalk, door, phone, get open() { return !!leave; }, get state() { return st; }, ARCS, WEEKS, TWISTS, DUE };
+return { locked, setup, run, title, onTalk, door, phone, get open() { return !!leave; }, get state() { return st; }, ARCS, WEEKS, TWISTS, DUE };
 })();

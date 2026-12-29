@@ -59,12 +59,12 @@ if (!hero?.team) location.replace("manage.html");
 const STORY = !!hero?.bar && new URLSearchParams(location.search).get("night") !== "first";   // ערב ההיכרות קורה פעם אחת, ואחריו הסיפור
 async function loadPeople() {
   await loadLogo(); dressRoom();
-  for (const c of Object.values(CAST)) loadBase(c.base).catch(() => {});       // כולם נטענים במקביל
-  const total = Object.keys(CAST).length + 1; let done = 0;
+  const list = Object.entries(CAST).filter(([id]) => !SITE.cast || SITE.cast.includes(id)); for (const [, c] of list) loadBase(c.base).catch(() => {});       // כולם נטענים במקביל
+  const total = list.length + 1; let done = 0;
   const tick = () => { $("enter").textContent = `${SITE.name}… ${Math.round(++done / total * 100)}%`; };
   const mine = await makePerson(look.character, makeLayers(4096, 2048));
   outfit(mine, look); me = new Actor("me", NAME, mine, -4.3, 3.2, Math.PI); me.speed = 1.9; tick();
-  for (const [id, c] of Object.entries(CAST)) {
+  for (const [id, c] of list) {
     const p = await makePerson(c.base, makeLayers(2048, 1024));
     outfit(p, { ...plainLook, ...c.look });
     people[id] = new Actor(id, c.name, p, ...c.at); people[id].shape = c.shape;
@@ -284,7 +284,7 @@ function interact(thing) {
 }
 const usable = item => (item.way ? mode === "walk" && Story.open : item === ITEMS.cloth ? mode === "walk" && flags.met && !carrying && !flags.cloth : mode === "choose" && item.mesh.visible);
 addEventListener("keydown", e => {
-  if (STORY && (e.code === "KeyT" || (e.code === "Escape" && mode === "phone"))) return Story.phone();
+  if (STORY && !SITE.small && (e.code === "KeyT" || (e.code === "Escape" && mode === "phone"))) return Story.phone();
   if (MOVE[e.code]) { keys.add(MOVE[e.code]); if (mode === "walk" || mode === "choose") e.preventDefault(); }
   if ((e.code === "Space" || e.code === "KeyE" || e.code === "Enter") && !e.repeat) {
     if (mode === "cover" || mode === "phone" || (document.activeElement?.closest("#answers"))) return;
@@ -356,7 +356,7 @@ let drift = 0;
 function film(dt) {
   drift += dt; let soft = 7;
   if (mode === "cover" && !me?.root.visible) return;
-  if (mode === "cover") { const a = 0.2 + Math.sin(drift * 0.12) * 0.3; wantEye.set(Math.sin(a) * 5.1, 1.85, Math.cos(a) * 4.1); wantAim.set(-0.6, 1.25, -1.2); soft = 1.2; }
+  if (mode === "cover") { const a = 0.2 + Math.sin(drift * 0.12) * 0.3; const near_ = SITE.small ? 0.5 : 1; wantEye.set(Math.sin(a) * 5.1 * near_, 1.85, Math.cos(a) * 4.1 * near_); wantAim.set(-0.6, 1.25, -1.2); soft = 1.2; }
   else if (shot) { wantEye.set(...shot.from); wantAim.set(...shot.to); wantEye.x += Math.sin(drift * 0.7) * 0.03; wantEye.y += Math.sin(drift * 0.9) * 0.015; soft = 2.8; }
   else if (focus) {                                      // מעבר לכתף, על מי שמדבר
     const dx = focus.x - me.x, dz = focus.z - me.z, d = Math.hypot(dx, dz) || 1, side = Math.abs(me.x + dz / d * 0.5) < ROOM.w / 2 - 0.4 ? 1 : -1;
@@ -392,10 +392,10 @@ $("phoneBtn").onclick = () => Story.phone(true); $("phoneOff").onclick = () => S
 if (STORY) { Story.setup(); [$("coverTitle").textContent, $("coverText").textContent] = Story.title(); $("again").textContent = "להחליף בגדים"; }
 (async () => {
   try {
-    await Promise.all([loadPeople(), roomReady]); lightFromRoom();
+    await Promise.all([loadPeople(), roomReady]); lightFromRoom(); if (SITE.small) Story.locked();
     ready = true; settle = 60; $("enter").disabled = false; $("enter").textContent = "נכנסים"; $("enter").focus();
     $("enter").onclick = () => {
-      if (STORY) { startSound(barSounds); THEIRS.forEach(Sing.prepare); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = $("phoneBtn").hidden = false; showStats(); mode = "walk"; $("enter").blur(); Story.run().catch(e => console.error(e)); return; }
+      if (STORY) { startSound(barSounds); THEIRS.forEach(Sing.prepare); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = $("phoneBtn").hidden = false; $("phoneBtn").hidden = !!SITE.small; showStats(); mode = "walk"; $("enter").blur(); Story.run().catch(e => console.error(e)); return; }
       startSound(barSounds); THEIRS.forEach(Sing.prepare); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = false; showStats();
       mode = "walk"; camYaw = Math.PI - 0.5; goal("ניר מחכה לך ליד הכניסה. דבר איתו", people.nir); $("enter").blur();
     };
