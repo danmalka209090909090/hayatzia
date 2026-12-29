@@ -389,7 +389,7 @@ function finish() {
 /* ---------- הכול יחד ---------- */
 const clock = new THREE.Clock(); let ready = false;
 function frame(dt) {
-  if (!ready) { renderer.render(scene, camera); return; }
+  if (!ready) return;
   PAD.show(mode === "walk"); const b = beatNow(); if (mode === "walk") walk(dt); else if (!me.path.length) me.moving = false;
   if (me.keep > 0) { me.keep -= dt; if (me.keep <= 0) { me.keep = 0; me.arm = me.always || null; } } else if (me.pumped > 0) { me.pumped -= dt; if (me.pumped <= 0) me.arm = me.always || null; }
   near_ = [me, ...cast().filter(a => a.root.visible)]; const crowdFrom = near_; if (mode === "walk") near_ = [...near_, ...[1, 1.9, 2.8].map(d => ({ x: me.x - Math.sin(camYaw) * d, z: me.z - Math.cos(camYaw) * d }))]; march(dt); near_ = crowdFrom;   // משאירים פתח מאחוריך, כדי שתמיד תראה את עצמך
@@ -408,7 +408,7 @@ $("coverText").textContent = `${BIG ? MATCHES[match] + ". " : ""}${AIR.name}. כ
 (async () => {
   try {
     await Promise.all([loadPeople(), streetReady]); paintCloth(); snare(people.omer); if (role === "תוף") snare(me); else if (role === "מגפון") scene.add(hornProp); else { me.always = me.arm = "flag"; FLAGS.push({ on: () => me.root.visible && me.arm === "flag", at: o => handBone(me, o), yaw: () => me.root.rotation.y }); }
-    zero = clockNow(); ready = true; settle = 60; tellRing("שיר!"); $("enter").disabled = false; $("enter").textContent = "יוצאים לצעדה"; $("enter").focus();
+    await warmUp(); renderer.render(scene, camera); await breath(); zero = clockNow(); ready = true; settle = 60; tellRing("שיר!"); $("enter").disabled = false; $("enter").textContent = "יוצאים לצעדה"; $("enter").focus();
     $("enter").onclick = () => { startSound(streetSounds); SET.forEach(Sing.prepare); Sing.mine().then(l => SET.splice(1, 0, ...l)); zero = clockNow(); lastBeat = lastRing = struck = -1; songStart = 4; $("cover").hidden = true; for (const id of ["goal", "meters", "sound", "drum", "song"]) $(id).hidden = false; $("drumInfo").textContent = DEVICE.touch ? "לחץ על הקצב" : "רווח, על הקצב"; showStats(); mode = "walk"; goal("תתכוננו, יוצאים"); $("enter").blur(); story(); };
   } catch (e) { console.error(e); $("enter").textContent = "הצעדה לא נטענה. צריך חיבור לאינטרנט, ולפתוח דרך האפליקציה"; }
 })();

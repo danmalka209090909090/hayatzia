@@ -606,7 +606,33 @@ const blank = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcS
 manager.setURLModifier(url => /\.(tga|png|jpg)$/i.test(url) && !url.startsWith("data:") ? blank : url);
 const fbx = new THREE.FBXLoader(manager);
 /* בטלפון נטענות אותן תמונות בגרסה קטנה, מתיקיית phone */
-function lightLoads() { renderer.capabilities.getMaxAnisotropy = (f => () => Math.min(DEVICE.sharp, f()))(renderer.capabilities.getMaxAnisotropy); }
+/* כל סוג חומר עולה לכרטיס המסך עד חמישית שנייה בטעינה. לכן כל החומרים מקבלים את אותו מבנה: מה שאין לו תמונה מקבל נקודה לבנה */
+const white_ = (r, g, b, color) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); if (color) t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; return t; };
+const PLAIN_ = { map: white_(255, 255, 255, true), normalMap: white_(128, 128, 255), roughnessMap: white_(255, 255, 255), metalnessMap: white_(255, 255, 255), emissiveMap: white_(255, 255, 255, true) }, simple_ = new Map();
+function alike(root = scene) {
+  const one = m => {
+    if (!m || !m.isMeshStandardMaterial || Object.hasOwn(m, "onBeforeCompile")) return m;
+    if (m.isMeshPhysicalMaterial && !m.transmission && !m.clearcoat && !m.sheen && !m.iridescence) { let p = simple_.get(m); if (!p) { p = new THREE.MeshStandardMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(p, m); p.envMapIntensity = m.envMapIntensity * Math.min(1, m.specularIntensity + 0.15); simple_.set(m, p); } m = p; }
+    for (const k in PLAIN_) if (!m[k]) { m[k] = PLAIN_[k]; m.needsUpdate = true; } return m;
+  };
+  root.traverse(o => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
+}
+/* מכין את החומרים מאחורי הקלעים. הדף ממשיך לזוז, ומחכים עד שכרטיס המסך סיים */
+async function warmUp(target = null) {
+  alike(); const gl = renderer.getContext(); renderer.setRenderTarget(target); renderer.compile(scene, camera); renderer.setRenderTarget(null); await cardDone(gl);
+}
+async function cardDone(gl) { const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + 20000; gl.flush(); while (mark && performance.now() < end && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) await new Promise(r => setTimeout(r, 20)); if (mark) gl.deleteSync(mark); }
+/* האור שחוזר מהקירות: מצלמים את החדר פעם אחת לכל הכיוונים, עם חומר פשוט שמוכן מהר */
+async function lightAround(far, y) {
+  const hidden = scene.children.filter(o => o.isGroup && o.getObjectByName("Bip01") && o.visible), old = [], copies = new Map(); hidden.forEach(o => { o.visible = false; });
+  const flat = m => { if (!m?.isMeshStandardMaterial || Object.hasOwn(m, "onBeforeCompile")) return m; let c = copies.get(m); if (!c) { c = new THREE.MeshLambertMaterial({ map: m.map || PLAIN_.map, color: m.color.clone().multiplyScalar(1 - 0.35 * m.metalness), emissive: m.emissive, emissiveMap: m.emissiveMap || PLAIN_.emissiveMap, emissiveIntensity: m.emissiveIntensity, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, vertexColors: m.vertexColors, depthWrite: m.depthWrite, visible: m.visible }); copies.set(m, c); } return c; };
+  scene.traverse(o => { if (o.material && !o.isSprite) { old.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(flat) : flat(o.material); } });
+  const pm = new THREE.PMREMGenerator(renderer), cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), eye = new THREE.CubeCamera(0.1, far, cube); eye.position.set(0, y, 0.4); scene.add(eye); renderer.shadowMap.needsUpdate = true;
+  const mapping = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; eye.update(renderer, scene); renderer.toneMapping = mapping; scene.remove(eye);
+  for (const [o, m] of old) o.material = m; for (const c of copies.values()) c.dispose(); hidden.forEach(o => { o.visible = true; });
+  scene.environment = pm.fromCubemap(cube.texture).texture; pm.dispose(); cube.dispose(); renderer.shadowMap.needsUpdate = true; await cardDone(renderer.getContext());
+}
+function lightLoads() { renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has("check"); renderer.capabilities.getMaxAnisotropy = (f => () => Math.min(DEVICE.sharp, f()))(renderer.capabilities.getMaxAnisotropy); }
 if (DEVICE.light) THREE.DefaultLoadingManager.setURLModifier(url => /(^|\/)assets\/(?!phone\/).*\.(jpg|hdr)$/.test(url) ? url.replace(/(^|\/)assets\//, "$1assets/phone/") : url);
 const pictureLoader = new THREE.TextureLoader();
 async function pixels(name) {                            // תמונה כמספרים, בגודל שהמכשיר מחזיק

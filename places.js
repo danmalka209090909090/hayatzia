@@ -167,11 +167,7 @@ const SCENES = {
 const ALU_ = std({ color: 0xa9adb0, roughness: 0.42, metalness: 0.7 });
 renderer.toneMappingExposure = { store: 0.74, roof: 0.7, fire: 0.8, garage: 0.62, kiosk: 0.66, cell: 0.92, gate: 0.78 }[SITE_ID];
 SCENES[SITE_ID]();
-function lightFromRoom() {
-  const hidden = scene.children.filter(o => o.isGroup && o.getObjectByName("Bip01")); hidden.forEach(o => { o.visible = false; }); renderer.shadowMap.needsUpdate = true;
-  const pm = new THREE.PMREMGenerator(renderer), cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), eye = new THREE.CubeCamera(0.1, 400, cube); eye.position.set(0, 1.7, 0.4); scene.add(eye); const mapping = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; eye.update(renderer, scene); renderer.toneMapping = mapping; scene.remove(eye);
-  scene.environment = pm.fromCubemap(cube.texture).texture; pm.dispose(); cube.dispose(); hidden.forEach(o => { o.visible = true; });
-}
+const lightFromRoom = () => lightAround(400, 1.7);
 const roomReady = Promise.all(pending_).then(() => settleRoom(STILL, LOWLAST));
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 let odd = 0;

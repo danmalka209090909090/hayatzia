@@ -386,7 +386,7 @@ function frame(dt) {
     for (const a of cast()) label(a, !STORY && a.id === "stranger" && !flags.drum ? "" : a.name, 2.02, goalTarget === a);
     for (const i of Object.values(ITEMS)) label(i, usable(i) ? i.name : "", i.height, usable(i) && (goalTarget === i || !!i.role));
   }
-  liveRoom(dt); PAD.show(ready && (mode === "walk" || mode === "choose"));
+  if (!ready) return; liveRoom(dt); PAD.show(ready && (mode === "walk" || mode === "choose"));
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(() => { const dt = clock.getDelta(); if (ready) pace(dt); frame(Math.min(0.05, dt)); });
@@ -396,7 +396,7 @@ $("phoneBtn").onclick = () => Story.phone(true); $("phoneOff").onclick = () => S
 if (STORY) { Story.setup(); [$("coverTitle").textContent, $("coverText").textContent] = Story.title(); $("again").textContent = "להחליף בגדים"; }
 (async () => {
   try {
-    await Promise.all([loadPeople(), roomReady]); lightFromRoom(); if (SITE.event) await gateCrowd(); if (SITE.small || SITE.event) Story.locked();
+    await Promise.all([loadPeople(), roomReady]); await lightFromRoom(); if (SITE.event) await gateCrowd(); if (SITE.small || SITE.event) Story.locked(); await warmUp(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); await breath();
     ready = true; settle = 60; $("enter").disabled = false; $("enter").textContent = "נכנסים"; $("enter").focus();
     $("enter").onclick = () => {
       if (STORY) { startSound(barSounds); THEIRS.forEach(Sing.prepare); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = $("phoneBtn").hidden = false; $("phoneBtn").hidden = !!SITE.small; showStats(); mode = "walk"; $("enter").blur(); Story.run().catch(e => console.error(e)); return; }

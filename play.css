@@ -19,6 +19,7 @@ button:hover, button:focus-visible { border-color:#fff; outline:none; }
 .tag.goal::after { content:"▼"; display:block; text-align:center; color:var(--glow); font-size:17px; animation:bob .9s infinite alternate; }
 @keyframes bob { to { transform:translateY(5px); } }
 #prompt { position:fixed; bottom:12vh; left:50%; transform:translateX(-50%); font-weight:700; }
+#skip { position:fixed; top:calc(86px + var(--st, 0px)); right:14px; min-height:44px; z-index:4; }
 #talk { position:fixed; bottom:max(4vh, 66px); left:50%; transform:translateX(-50%); width:min(720px, calc(100vw - 24px)); }
 #line { background:rgba(12,10,14,.9); border-radius:12px; padding:13px 18px; font-size:19px; line-height:1.45; min-height:86px; cursor:pointer; }
 #line b { display:block; font-size:14px; color:var(--glow); }

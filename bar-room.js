@@ -216,12 +216,7 @@ const neonLight = new THREE.PointLight(main, 9, 5, 2); neonLight.position.set(-4
 const WALL_LAMPS = [[-2.95, 1.85, ROOM.d / 2 - 0.02, Math.PI], [0.95, 1.6, ROOM.d / 2 - 0.02, Math.PI], [4.6, 1.6, ROOM.d / 2 - 0.02, Math.PI], [ROOM.w / 2 - 0.02, 1.7, -2.6, -Math.PI / 2], [-ROOM.w / 2 + 0.02, 1.7, -2.6, Math.PI / 2]];
 model("industrial_wall_lamp", WALL_LAMPS.map(p => [...p, 0.62]), (o, m) => { o.castShadow = false; if (/glass/.test(m.name)) { m.color.set(0xffd2a0); m.opacity = 0.95; m.emissive.set(0xffab5c); m.emissiveIntensity = 1.3; m.emissiveMap = null; } });
 for (const [x, y, z] of WALL_LAMPS) shine(x * 0.985, y, z * 0.98, 1.5, 0xffffff, 0.42);
-function lightFromRoom() {                               // האור שחוזר מהקירות, והשתקפויות במתכת ובזכוכית
-  television(); const hidden = scene.children.filter(o => o.isGroup && o.getObjectByName("Bip01")); hidden.forEach(o => { o.visible = false; });
-  const pm = new THREE.PMREMGenerator(renderer), cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), eye = new THREE.CubeCamera(0.1, 30, cube); eye.position.set(0, 1.6, 0.4); scene.add(eye);
-  const mapping = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; eye.update(renderer, scene); renderer.toneMapping = mapping; scene.remove(eye);
-  scene.environment = pm.fromCubemap(cube.texture).texture; pm.dispose(); cube.dispose(); hidden.forEach(o => { o.visible = true; });
-}
+const lightFromRoom = () => { television(); return lightAround(30, 1.6); };   // האור שחוזר מהקירות, והשתקפויות במתכת ובזכוכית
 const roomReady = Promise.all(pending_).then(() => settleRoom([drumBox, drumSkin, neon, tvFace, ...Object.values(ITEMS).map(i => i.mesh)], [FLOOR, BRICK, PLASTER], [WOOD, DARKWOOD]));
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 let tvTime = 0, flicker = 0, odd = 0;
