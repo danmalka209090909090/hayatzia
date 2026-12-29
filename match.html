@@ -30,7 +30,7 @@
   <p id="coverText"></p>
   <p class="help" id="coverHelp">המצלמה עובדת לבד: היציע, המשחק והתגובה של האנשים. אפשר גם לבחור לבד עם 1 עד 4, ולהסתכל לצדדים עם החיצים.</p>
   <button type="button" class="main" id="enter" disabled>טוען…</button>
-  <p><a href="bar.html" style="color:#b8afbd">חזרה לבר</a> · <a href="songs.html" style="color:#b8afbd">השירים של היציע</a></p>
+  <p><a href="bar.html" style="color:#b8afbd">חזרה לבר</a> · <a href="songs.html" style="color:#b8afbd">השירים של היציע</a> · <a href="tifo.html" style="color:#b8afbd">שולחן הציור</a></p>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -49,10 +49,11 @@
 <script src="people.js"></script>
 <script>
 "use strict";
-/* איזה משחק. ?demo=קבוצה מריץ משחק לדוגמה בלי לגעת בעונה השמורה */
-const SAVE = "yatzia.season", ask_ = new URLSearchParams(location.search), DEMO = ask_.get("demo"), readSave = () => { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } };
+/* איזה משחק. ?demo=קבוצה מריץ משחק לדוגמה בלי לגעת בעונה השמורה, ו־?show רק את המופע מהשולחן, בבית */
+const SAVE = "yatzia.season", ask_ = new URLSearchParams(location.search), TRY = ask_.has("show"), DEMO = ask_.get("demo") || (TRY && team), readSave = () => { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } };
 if (DEMO) { Season.start(DEMO, +ask_.get("seed") || 5); for (let i = +ask_.get("skip") || 0; i > 0; i--) { const x = Season.next(); Season.finish(x, Season.match(x).score); } } else if (!hero || !Season.load(readSave()?.[team])) location.replace("bar.html");
 if (!Season.state || Season.state.over) { if (!DEMO) location.replace("bar.html"); Season.start(team, 5); }
+if (TRY) for (let i = 0; i < 9 && !Season.next().us; i++) { const x = Season.next(); Season.finish(x, Season.match(x).score); }
 const M = Season.next(), G = Season.match(M);
 /* מה שהוחלט בבר: איך באים, ומה קורה ביציע בזכות הסיפור */
 const TALE = (() => { try { const s = !DEMO && JSON.parse(localStorage.getItem("yatzia.story"))?.[team]; return { ...(s?.plan?.key === `${Season.state.year}-${M.round}` && s.plan), line: s?.facts?.match, drum: !!s?.gear?.drum }; } catch { return {}; } })();
@@ -64,6 +65,8 @@ const TALE = (() => { try { const s = !DEMO && JSON.parse(localStorage.getItem("
 <script src="sing.js"></script>
 <script src="cloth.js"></script>
 <script src="stands.js"></script>
+<script src="tifo.js"></script>
+<script src="show.js"></script>
 <script src="pitch.js"></script>
 <script>
 "use strict";
@@ -93,7 +96,7 @@ async function perform(e) {
   cut("shot", e.type === "goal" || e.type === "var" ? 3.4 : 3.2);
   const how = e.type === "goal" || e.type === "var" ? "goal" : e.type === "post" ? "post" : e.type === "penmiss" ? (e.ours && Math.random() < 0.5 ? "miss" : "save") : Math.random() < 0.45 ? "save" : "miss"; await shoot(p, how); PLAYING.force = null;
   if (how === "goal") {
-    PLAYING.live = false; celebrate(p, e.ours); joy(e.ours, S.fast ? 5 : 9); if (e.type === "goal") { score[e.side]++; board(); tell(`${e.side ? M.away : M.home}, ${score[1]}:${score[0]}. ${text}`, cry); if (e.ours && M.size > 2) blazeUp(16, 6); } else tell(e.ours ? "גול!!!" : "גול שלהם…", e.ours ? "גול!!!" : "");
+    PLAYING.live = false; celebrate(p, e.ours); joy(e.ours, S.fast ? 5 : 9); if (e.type === "goal") { score[e.side]++; board(); tell(`${e.side ? M.away : M.home}, ${score[1]}:${score[0]}. ${text}`, cry); if (e.ours && !SHOW?.goal() && M.size > 2) blazeUp(16, 6); } else tell(e.ours ? "גול!!!" : "גול שלהם…", e.ours ? "גול!!!" : "");
     later(1.6, () => cut(e.ours ? "fans" : "close", e.ours ? 5.2 : 3, p)); await pause_(e.ours ? 9 : 6.5);
     if (e.type === "var") { whistle(); tell("רגע. השופט בודק בווידאו.", "VAR"); mood(0, WATCH); mood(1, WATCH); mood(2, WATCH); await pause_(3.6); tell(text, cry); if (e.ours) { mood(0, BOO, 1); boo(); mood(1, GOAL, 1); } else joy(true, 5); await pause_(3); lineUp(1 - e.side, false); ball.script = true; cut("fans", 3); await pause_(2); goalKick(1 - e.side); calm(); return; }
     lineUp(1 - e.side, false); cut("stand", 6); await kickOff(1 - e.side, false); return;
@@ -102,7 +105,7 @@ async function perform(e) {
 }
 const RATE = () => (S.fast ? 1.9 : 0.48);
 async function story() {
-  let at = 0; board(); lineUp(0, true); calm(); mood(2, CLAP, 1); cut("fans", 6.5); tell(`${M.label}. ${num(M.crowd.total)} ב${M.ground}.`); if (TALE.how === "fire" ? !TALE.caught : M.size > 2) blazeUp(24, 11); await rest_(6.5); if (TALE.caught) { tell("השוטרים מצאו את האבוקות בשער. נכנסתם בלי."); await rest_(3); } mood(2, WATCH, 0.15); cut("stand", 8);
+  let at = 0; board(); lineUp(0, true); calm(); mood(2, CLAP, 1); cut("fans", 6.5); tell(`${M.label}. ${num(M.crowd.total)} ב${M.ground}.`); if (!SHOW && (TALE.how === "fire" ? !TALE.caught : M.size > 2)) blazeUp(24, 11); await rest_(6.5); if (SHOW) await SHOW.open(); if (TALE.caught) { tell("השוטרים מצאו את האבוקות בשער. נכנסתם בלי."); await rest_(3); } mood(2, WATCH, 0.15); cut("stand", 8);
   for (const half of [1, 2]) {
     PLAYING.half = half; const base = (half - 1) * 45; if (half === 2) { cut("fans", 5); tell(`יוצאים לחצי השני. ${lead() > 0 ? "שרים בלי הפסקה." : lead() < 0 ? "עכשיו הם צריכים אותנו." : "הכול פתוח."}`); } await kickOff(half === 1 ? 0 : 1, true); S.t = base; S.run = true; S.half = half;
     if (half === 1 && TALE.line) later(9, () => { tell(TALE.line); cut("fans", 6); });
@@ -127,6 +130,7 @@ function angle(name, from, to, who) {
   const wide = camera.aspect < 0.9 ? 1.25 : 1;
   if (name === "stand") { const far = Math.max(0, Math.min(1, (ball.x + LX) / (LX * 2))); from.copy(EYE); from.y += Math.sin(drift * 0.7) * 0.03; to.set(ball.x * 0.8 + 6, 0.8 + far, ball.z * 0.7); return (62 - far * 24) * wide; }
   if (name === "fans") { const s = Math.sin(drift * 0.16); from.set(-LX - 2.9, 3.1 + Math.sin(drift * 0.21) * 0.35, 2.6 + s * 2.2); to.set(-LX - 17, 4.5, -1.5 - s * 5); return 56 * wide; }
+  if (name === "show" && SHOW) return SHOW.angle(from, to, drift);
   if (name === "home") { from.set(-LX + 16 + Math.sin(drift * 0.1) * 2, 6.2, 9); to.set(-LX - 12, 4.2, 0); return 48 * wide; }
   if (name === "close" && who) { const d = Math.atan2(who.x, who.z) + 0.5; from.set(who.x - Math.sin(d) * 8.5, 2.1, who.z - Math.cos(d) * 8.5); to.set(who.x, 1.15, who.z); return 34 * wide; }
   if (name === "shot") { const s = Math.sign(ball.x) || 1; from.set(s * (LX - 27), 7.5, LZ - 7); to.set(s * (LX - 3), 1.2, ball.z * 0.45); return 40 * wide; }
@@ -141,7 +145,7 @@ function film(dt) {
 }
 const INSET = () => { const w = Math.round(Math.max(150, Math.min(340, innerWidth * 0.25))); return { w, h: Math.round(w / 1.6), x: 14, y: 64 }; };
 function drawInset(name) {                               // חלון קטן: כשרואים את היציע, המשחק בפינה, ולהפך
-  const on = inset && $("cover").hidden && view !== "home"; $("frame").hidden = !on; if (!on) return; const { w, h, x, y } = INSET(), other = name === "stand" || name === "pitch" || name === "shot" ? "fans" : "pitch"; small.fov = angle(other, sEye, sAim) / (camera.aspect < 0.9 ? 1.25 : 1) * (other === "pitch" ? 0.75 : 0.9); small.aspect = w / h; small.updateProjectionMatrix(); small.position.copy(sEye); small.lookAt(sAim);
+  const on = inset && $("cover").hidden && view !== "home" && name !== "show" && !TRY; $("frame").hidden = !on; if (!on) return; const { w, h, x, y } = INSET(), other = name === "stand" || name === "pitch" || name === "shot" ? "fans" : "pitch"; small.fov = angle(other, sEye, sAim) / (camera.aspect < 0.9 ? 1.25 : 1) * (other === "pitch" ? 0.75 : 0.9); small.aspect = w / h; small.updateProjectionMatrix(); small.position.copy(sEye); small.lookAt(sAim);
   Object.assign($("frame").style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" }); renderer.setScissorTest(true); renderer.setViewport(x, innerHeight - y - h, w, h); renderer.setScissor(x, innerHeight - y - h, w, h); renderer.render(scene, small); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
 }
 
@@ -159,14 +163,14 @@ function music(dt) {
 /* ---------- כפתורים ---------- */
 function buttons() {
   const b = (text, on, f, main) => { const x = document.createElement("button"); x.type = "button"; x.textContent = text; x.onclick = () => { f(); buttons(); x.blur(); }; if (main) x.className = "main"; if (on !== null) x.setAttribute("aria-pressed", on); return x; }, gap = () => document.createElement("span");
-  $("bar").replaceChildren(...(S.over ? [b("חזרה לבר, עם כולם", null, () => { location.href = DEMO ? location.href : "bar.html"; }, true)] : [...[["auto", "מצלמה לבד"], ["stand", "מהיציע"], ["fans", "האנשים"], ["pitch", "המגרש"]].map(([k, t]) => b(t, view === k, () => { view = k; })), gap(), b("חלון קטן", inset, () => { inset = !inset; }), b("מהיר", S.fast, () => { S.fast = !S.fast; }), b("ישר לסוף", null, () => end(true))]), b(muted ? "קול: כבוי" : "קול: פועל", null, () => { muted = !muted; setVolume(); }));
+  $("bar").replaceChildren(...(TRY ? [b("חזרה לשולחן הציור", null, () => { location.href = "tifo.html"; }, true), b("מהמגרש", view === "show" || view === "auto", () => { view = "auto"; }), b("מהיציע", view === "stand", () => { view = "stand"; }), b("האנשים", view === "fans", () => { view = "fans"; })] : S.over ? [b("חזרה לבר, עם כולם", null, () => { location.href = DEMO ? location.href : "bar.html"; }, true)] : [...[["auto", "מצלמה לבד"], ["stand", "מהיציע"], ["fans", "האנשים"], ["pitch", "המגרש"]].map(([k, t]) => b(t, view === k, () => { view = k; })), gap(), b("חלון קטן", inset, () => { inset = !inset; }), b("מהיר", S.fast, () => { S.fast = !S.fast; }), b("ישר לסוף", null, () => end(true))]), b(muted ? "קול: כבוי" : "קול: פועל", null, () => { muted = !muted; setVolume(); }));
 }
 
 /* ---------- הכול יחד ---------- */
 const watch = new THREE.Clock(); let ready = false, paused = true;
 const HERO_AT = { x: -LX - 6.1, z: 0.6, y: 0.95 }; if (M.ours > 60) { put(box(1.7, 0.95, 2), std({ color: 0x08090b, roughness: 0.8 }), HERO_AT.x, 0.475, HERO_AT.z); }
 function frame(dt) {
-  if (!ready) return; livePitchSafe(dt); const name = film(dt), b = beatNow(), fire = Math.min(1, FLARES.filter(f => f.power > 0).length / 6); liveStands(dt, b, fire * 0.8); drawPlayers(dt); liveGround(dt); liveFlares(dt);
+  if (!ready) return; livePitchSafe(dt); const name = film(dt), b = beatNow(), fire = Math.min(1, FLARES.filter(f => f.power > 0).length / 6); SHOW?.live(dt); liveStands(dt, b, fire * 0.8); drawPlayers(dt); liveGround(dt); liveFlares(dt);
   if (me) { const m = MOOD.now[0]; me.arm = m === SAD ? "head" : m === GOAL ? "up" : m === SING ? "horn" : m === CLAP ? "clap" : null; me.beat = b; me.update(dt); me.root.position.y = HERO_AT.y; hornProp.visible = me.arm === "horn"; if (hornProp.visible) { me.person.model.getObjectByName("Bip01_R_Hand").getWorldPosition(hornProp.position); hornProp.position.y -= 0.03; hornProp.rotation.set(0, me.root.rotation.y, 0); } }
   if (!paused) { music(dt); if (S.run) { S.t += dt * RATE(); const base = S.half * 45, minute = Math.floor(S.t), text = minute >= base ? `${base}+${Math.min(minute - base + 1, G.extra[S.half - 1])}'` : `${minute + 1}'`; if (text !== S.clock) { S.clock = text; $("clock").textContent = `\u2066${text}\u2069`; drawScreen(score, text); } } }
   renderer.render(scene, camera); drawInset(name);
@@ -180,8 +184,8 @@ $("homeName").textContent = M.home; $("awayName").textContent = M.away; $("homeN
     const hdr = await new THREE.RGBELoader().setDataType(THREE.FloatType).loadAsync(HAVEN + "stadium_01_2k.hdr"), pm = new THREE.PMREMGenerator(renderer); { const d = hdr.image.data; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = Math.min(6, d[i + k]) * 0.4; } scene.environment = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
     await Promise.all([loadTeams(tick), loadFans(tick)]); const mine = await makePerson(look.character, makeLayers(2048, 1024)); outfit(mine, look); me = new Actor("me", NAME, mine, HERO_AT.x, HERO_AT.z, -Math.PI / 2); me.speed = 1; scene.add(hornProp); tick();
     for (const k of Object.keys(bases)) { const b = await bases[k]; for (const t of [...Object.values(b.skin), b.lashes?.texture]) if (t) { t.dispose(); t.image = { width: 1, height: 1, data: null }; } b.tris.length = 0; delete bases[k]; } for (const k of Object.keys(recorded)) delete recorded[k];   // מפנים זיכרון, כולם כבר צבועים
-    seatEveryone(); raise(); await Promise.all(pending_); settleRoom([ballMesh, cards, me.root, hornProp, cardProp, ...Object.values(NETS).map(n => n.geo)]); board(); lineUp(0, true); calm(); zero = clockNow(); settle = 60; ready = true; view = "auto"; cut("fans", 9999);
-    $("enter").disabled = false; $("enter").textContent = "נכנסים ליציע"; $("enter").focus(); $("enter").onclick = () => { startSound(hallSound); SET.slice(0, 3).forEach(Sing.prepare); Sing.mine().then(l => SET.splice(1, 0, ...l)); zero = clockNow(); lastBeat = -1; paused = false; $("cover").hidden = true; for (const id of ["board", "song", "bar"]) $(id).hidden = false; buttons(); $("enter").blur(); story(); };
+    seatEveryone(); raise(); if (SHOW) { await TIFO.ready(SHOW.plan); SHOW.build(); } await Promise.all(pending_); settleRoom([ballMesh, cards, me.root, hornProp, cardProp, ...Object.values(NETS).map(n => n.geo)]); board(); lineUp(0, true); calm(); zero = clockNow(); settle = 60; ready = true; view = "auto"; cut("fans", 9999);
+    $("enter").disabled = false; $("enter").textContent = "נכנסים ליציע"; $("enter").focus(); $("enter").onclick = () => { startSound(hallSound); SET.slice(0, 3).forEach(Sing.prepare); Sing.mine().then(l => SET.splice(1, 0, ...l)); zero = clockNow(); lastBeat = -1; paused = false; $("cover").hidden = true; for (const id of ["board", "song", "bar"]) $(id).hidden = false; buttons(); $("enter").blur(); if (TRY && SHOW) rehearse(); else story(); };
     setTimeout(() => scene.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { const t = m.normalMap; if (t?.image?.data && renderer.properties.get(t).__webglTexture) t.image.data = null; } }), 4000);   // התמונות כבר בכרטיס המסך
   } catch (e) { console.error(e); $("enter").textContent = "המשחק לא נטען. צריך חיבור לאינטרנט, ולפתוח דרך האפליקציה"; }
 })();

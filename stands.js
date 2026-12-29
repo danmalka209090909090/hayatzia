@@ -42,7 +42,7 @@ void main() {
   else if (mode < 3.5) pose = keen < .62 ? 6. : 0.;
   else if (mode < 4.5) pose = keen < .7 ? (fract(uTime * 1.7 + phase) > .5 ? 3. : 4.) : 0.;
   else pose = fract(uTime * 2.3 + phase) > .5 ? 1. : 2.;
-  if (iSide.y > 1.5) pose = 5.;
+  if (iSide.y > 1.5) { pose = iSide.y > 2.5 ? 0. : 5.; jump = 0.; }
   vec2 to = cameraPosition.xz - iAt.xz; float rel = yaw - atan(to.x, to.y); rel = atan(sin(rel), cos(rel)); float view = floor(abs(rel) / .785398 + .5), flip = rel < 0. ? -1. : 1.;
   float n = kind * 40. + pose * 5. + view; vCell = vec2(mod(n, 32.), floor(n / 32.)); vUv = vec2(position.x * flip + .5, position.y); vLow = position.y; vTint = .82 + fract(phase * 13.) * .3;
   vec3 right = normalize(vec3(to.y, 0., -to.x)); float s = .95 + fract(phase * 31.) * .11; vec3 at = iAt + right * position.x * ${CELL_M.toFixed(3)} * s + vec3(0., position.y * ${(CELL_M * CELL_H / CELL_W).toFixed(4)} * s + jump, 0.);
@@ -104,20 +104,21 @@ function raise() {
 const fA = new THREE.Vector3(), fB = new THREE.Vector3(), fE = new THREE.Euler(), fQ = new THREE.Quaternion(), fM = new THREE.Matrix4(), fOne = new THREE.Vector3(1, 1, 1);
 function wave(dt, beat) {
   wind.value += dt; const c = [[0, 0], [0, 0]], n = [0, 0], lively = modeOf(POLES[0]?.p || { side: 0, phase: 0 }) === SAD ? 0.15 : 1; wave.k = (wave.k ?? 1) + (lively - (wave.k ?? 1)) * Math.min(1, dt * 2);
-  POLES.forEach((f, i) => { const { p } = f, b = f.big, [, , h] = SIZES[b]; fA.set(p.x, p.floor + 1.35, p.z).addScaledVector(fB.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)), 0.3); const swing = beat * Math.PI / (b ? 4 : 2) + i * 1.7, s = Math.sin(swing) * (b ? 0.34 : 0.3) * wave.k, f_ = Math.cos(swing) * 0.16 * wave.k + (1 - wave.k) * 0.5;
+  POLES.forEach((f, i) => { const { p } = f; if (f.off) return; const b = f.big, [, , h] = SIZES[b]; fA.set(p.x, p.floor + 1.35, p.z).addScaledVector(fB.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)), 0.3); const swing = beat * Math.PI / (b ? 4 : 2) + i * 1.7, s = Math.sin(swing) * (b ? 0.34 : 0.3) * wave.k, f_ = Math.cos(swing) * 0.16 * wave.k + (1 - wave.k) * 0.5;
     fE.set(0.1 + f_, p.yaw, s, "YXZ"); fQ.setFromEuler(fE); fB.set(0, h / 2 - 0.35, 0).applyQuaternion(fQ).add(fA); poles[b].setMatrixAt(n[b]++, fM.compose(fB, fQ, fOne)); fB.set(0, h - 0.35 - SIZES[b][1] / 2, 0).applyQuaternion(fQ).add(fA); fE.set(0, p.yaw + (Math.cos(swing) > 0 ? 0 : Math.PI) * 0 + 0.25 + Math.sin(wind.value * 0.6 + i) * 0.4, s, "YXZ"); fQ.setFromEuler(fE); cloths[b][f.k].setMatrixAt(c[b][f.k]++, fM.compose(fB, fQ, fOne)); });
   poles.forEach((m, b) => { m.count = n[b]; m.instanceMatrix.needsUpdate = true; cloths[b].forEach((x, k) => { x.count = c[b][k]; x.instanceMatrix.needsUpdate = true; }); });
 }
 
 /* ---------- כל תמונה ---------- */
 let turn_ = 0; const nearNow = new Set();
+const posed = p => (p.job === "hold" && !SHOW.cards ? 3 : 2);   // 2: ידיים למעלה, 3: עומד מתחת לבד
 function chooseNear() {                                  // מי קרוב עכשיו, והופך לאדם מלא
   const c = camera.position, found = []; for (const p of FANS) { if (p.side) continue; const d = (p.x - c.x) ** 2 + (p.y + 1 - c.y) ** 2 + (p.z - c.z) ** 2; if (d < NEAR * NEAR) found.push([d, p]); } found.sort((a, b) => a[0] - b[0]);
   for (const g of kinds) g.people = []; const next = new Set(); for (const [, p] of found) { const g = kinds[p.kind]; if (g.people.length < NEAR_MAX) { p.group = g; g.people.push(p); next.add(p); } }
-  let changed = false; for (const p of nearNow) if (!next.has(p)) { hideAt.setY(p.no, p.job === "flare" ? 2 : 0); changed = true; } for (const p of next) if (!nearNow.has(p)) { hideAt.setY(p.no, 1); p.mix = 0; changed = true; } if (changed) hideAt.needsUpdate = true; nearNow.clear(); for (const p of next) nearNow.add(p);
+  let changed = false; for (const p of nearNow) if (!next.has(p)) { hideAt.setY(p.no, p.job ? posed(p) : 0); changed = true; } for (const p of next) if (!nearNow.has(p)) { hideAt.setY(p.no, 1); p.mix = 0; changed = true; } if (changed) hideAt.needsUpdate = true; nearNow.clear(); for (const p of next) nearNow.add(p);
 }
 function wants(p) {                                      // אותם כללים כמו בתמונות, כדי שלא יראו הבדל
-  if (p.job) return p.job + "Stand"; const mode = modeOf(p), level = MOOD.level[0];
+  if (p.job === "hold") return "upStand"; if (p.job) return p.job + "Stand"; const mode = modeOf(p), level = MOOD.level[0];
   return mode === WATCH ? "idle" : mode === SING ? (p.keen < level ? (p.phase < 0.5 ? "clapStand" : "pumpStand") : "idle") : mode === GOAL ? (p.keen < 0.9 ? "upStand" : "pumpStand") : mode === SAD ? (p.keen < 0.62 ? "headStand" : "idle") : mode === BOO ? (p.keen < 0.7 ? "booStand" : "idle") : "clapStand";
 }
 function liveStands(dt, beat, fire) {
@@ -126,7 +127,13 @@ function liveStands(dt, beat, fire) {
   moveCrowd(dt, beat); wave(dt, beat); let n = 0; for (const p of nearNow) if (p.seen && p.group.scarfed) { handOf(p, 2, fA); fA.y += 0.012; fQ.setFromAxisAngle(upAxis, p.yaw); scarves.setMatrixAt(n++, fM.compose(fA, fQ, fOne)); } scarves.count = n; scarves.instanceMatrix.needsUpdate = true;
 }
 /* אבוקות ועשן ביציע */
+function torch(p, left, smoke, wait_ = 0, loud = false) {   // אדם אחד ביציע מדליק אבוקה, או רימון עשן בצבע
+  later(wait_, () => {
+    p.job = "flare"; if (!nearNow.has(p)) { hideAt.setY(p.no, 2); hideAt.needsUpdate = true; } const s = Math.sin(p.yaw), c = Math.cos(p.yaw), f = burn(out => (nearNow.has(p) && p.seen ? handOf(p, 0, out) : out.set(p.x + s * 0.12 - c * 0.24, p.floor + 2.02, p.z + c * 0.12 + s * 0.24)), left, smoke); f.wide = 1.9; if (f.pool) f.pool.visible = false; if (loud) hiss(left);
+    later(left, () => { p.job = null; if (!nearNow.has(p)) { hideAt.setY(p.no, 0); hideAt.needsUpdate = true; } });
+  });
+}
 function blazeUp(seconds, count = 9) {
   const own = FANS.filter(p => p.side === 0 && !p.job && p.seat.row > 1 && p.seat.row < 13 && Math.abs(p.seat.along) < 24 && Math.hypot(p.x - EYE.x, p.z - EYE.z) > 3.2), smoke = [soft(main, 0.9), soft(second === "#151515" ? main : second, 0.9)];
-  for (let i = 0; i < count && own.length; i++) { const p = own.splice(Math.floor(Math.random() * own.length), 1)[0], left = seconds - i * 0.5, fire = i % 3 !== 2; later(i * 0.45, () => { p.job = "flare"; if (!nearNow.has(p)) { hideAt.setY(p.no, 2); hideAt.needsUpdate = true; } const s = Math.sin(p.yaw), c = Math.cos(p.yaw), f = burn(out => (nearNow.has(p) && p.seen ? handOf(p, 0, out) : out.set(p.x + s * 0.12 - c * 0.24, p.floor + 2.02, p.z + c * 0.12 + s * 0.24)), left, fire ? null : smoke[i % 2]); if (f.pool) f.pool.visible = false; if (i % 3 === 0) hiss(left); later(left, () => { p.job = null; if (!nearNow.has(p)) { hideAt.setY(p.no, 0); hideAt.needsUpdate = true; } }); }); }
+  for (let i = 0; i < count && own.length; i++) torch(own.splice(Math.floor(Math.random() * own.length), 1)[0], seconds - i * 0.5, i % 3 !== 2 ? null : smoke[i % 2], i * 0.45, i % 3 === 0);
 }
