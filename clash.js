@@ -142,6 +142,8 @@ const CLASH = (() => {
     bang = Math.max(0, bang - dt * 5); flash_.visible = bang > 0; flash_.position.copy(bangAt); flash_.scale.setScalar(3 + 9 * bang); flash_.material.opacity = bang; if (bang > 0) { const l = flareLights[0]; l.color.set(0xffffff); l.position.copy(bangAt).setY(2); l.intensity = 90 * bang; was = 1; } else if (was) { flareLights[0].color.set(0xff2a1c); was = 0; }
     if (+veil.style.opacity > 0) veil.style.opacity = Math.max(0, veil.style.opacity - dt * 0.75).toFixed(3); shake = Math.max(0, shake - dt * 0.9);
     if (shake > 0) { camera.position.x += (Math.random() - 0.5) * 0.14 * shake; camera.position.y += (Math.random() - 0.5) * 0.12 * shake; camera.rotateZ((Math.random() - 0.5) * 0.03 * shake); camera.updateMatrixWorld(); }
+    /* מי שעומד במקום, המבט שלו נמשך לאן שקורה משהו */
+    if (phase === "fight" && mode === "walk" && !me.moving) { const near = [...enemy, ...ours].filter(fit).filter(p => Math.hypot(p.x - me.x, p.z - me.z) < 16); if (near.length) { const x = near.reduce((a, p) => a + p.x, 0) / near.length, z = near.reduce((a, p) => a + p.z, 0) / near.length, w = Math.atan2(x - me.x, z - me.z), t = w - camYaw; camYaw += Math.atan2(Math.sin(t), Math.cos(t)) * Math.min(1, dt * 1.4); if (swing <= 0) me.yaw = w; } }
     blueT += dt; blue.forEach((s, i) => { s.material.opacity = phase === "police" && Math.sin(blueT * 11 + i * Math.PI) > 0.1 ? 0.75 : 0; });
   }
   function kit() {                                       // מגנים ואלות ביד של מי שכבר חושב לו מקום
@@ -206,7 +208,7 @@ const CLASH = (() => {
     }); for (const p of ours) { Object.assign(p, { clash: false, fell: undefined, frame: undefined, stun: 0, foe: null, tx: undefined, gone: false }); } ours = []; red.style.opacity = 0; phase = "calm"; $("drum").hidden = false; songStart = Math.ceil(beatNow() / 8) * 8; going = true; add("mood", 22); free(); setTimeout(stop, 26000);
   }
   /* ---------- חשד לפירוטכניקה: באים לקחת מישהו, והאנשים מנסים לא לתת ---------- */
-  const meter = document.createElement("div"); meter.style.cssText = "position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(340px,60vw);height:16px;border-radius:9px;background:#2a5bd8;overflow:hidden;box-shadow:0 2px 12px #000a;z-index:5;display:none"; const mine_ = document.createElement("i"); mine_.style.cssText = "display:block;height:100%;width:50%;background:var(--team);transition:width .12s"; meter.append(mine_); document.body.append(meter);
+  const meter = document.createElement("div"); meter.style.cssText = `position:fixed;top:${innerWidth < 700 ? 128 : 14}px;left:50%;transform:translateX(-50%);width:min(340px,60vw);height:16px;border-radius:9px;background:#2a5bd8;overflow:hidden;box-shadow:0 2px 12px #000a;z-index:5;display:none`; const mine_ = document.createElement("i"); mine_.style.cssText = "display:block;height:100%;width:50%;background:var(--team);transition:width .12s"; meter.append(mine_); document.body.append(meter);
   function tugging(dt) {
     const { man, side, gang } = tug; if (!man) return; tug.time += dt; tug.power *= Math.exp(-dt * 1.7);
     if (tug.play) tug.v += (tug.power * 0.42 + tug.help - tug.force * (0.8 + 0.5 * Math.sin(tug.time * 1.7) + 0.3 * Math.sin(tug.time * 4.1))) * dt; tug.v = Math.max(-1, Math.min(1, tug.v)); mine_.style.width = (tug.v + 1) * 50 + "%";
