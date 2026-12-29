@@ -4,7 +4,7 @@
 const VOICE = (() => {
   const DIR = "assets/voice/1/", NAMES_ = { "ניר": "nir", "אבי": "avi", "עומר": "omer", "דודו": "dudu", "רועי": "roi", "מוטי הברמן": "moti", "מוטי": "moti", "הזר": "stranger" }, KNOWN = ["sasson", "nir", "avi", "omer", "moti", "dudu", "roi", "stranger", "cop", "me"];
   let list = null, run = 0, bus = null, ear = null, bits = null, now_ = [], quiet = null; const files = new Map();
-  fetch(DIR + "list.txt").then(r => (r.ok ? r.text() : "")).catch(() => "").then(t => { list = new Set(t.split("\n").filter(Boolean)); });
+  fetch("voice-list.txt").then(r => (r.ok ? r.text() : "")).catch(() => "").then(t => { list = new Set(t.split("\n").filter(Boolean)); });
   const key = (v, t) => { let a = 0x811c9dc5, b = 5381; const s = v + "|" + t; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = (Math.imul(b, 33) + c) >>> 0; } return a.toString(36) + b.toString(36); };
   const sum = s => [...s].reduce((a, c) => a + c.charCodeAt(0), 0);
   function whose(who) { const n = who.name || ""; if (/שוטר|משטרה/.test(n)) return ["cop"]; if (/^ששון/.test(n)) return ["sasson"]; if (NAMES_[n]) return [NAMES_[n]]; if (KNOWN.includes(who.id)) return [who.id]; const i = sum(n) % 3; return [0, 1, 2].map(k => "g" + ((i + k) % 3 + 1)); }
