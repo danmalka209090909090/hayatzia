@@ -102,9 +102,9 @@ const ACTS = (() => {
   }
 
   /* ---------- פורצים למגרש ---------- */
-  const steer = { l: 0, r: 0, up: 0, drag: null, idle: 9 }, WAY = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "up", KeyW: "up", Space: "up" };
+  let padded = false; const steer = { l: 0, r: 0, up: 0, drag: null, idle: 9 }, WAY = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "up", KeyW: "up", Space: "up" };
   addEventListener("keydown", e => { const k = WAY[e.code]; if (!k || !hot || closing) return; steer[k] = 1; steer.idle = 0; e.preventDefault(); }); addEventListener("keyup", e => { const k = WAY[e.code]; if (k) steer[k] = 0; }); addEventListener("blur", () => { steer.l = steer.r = steer.up = 0; });
-  stage.addEventListener("pointerdown", e => { if (hot) { steer.drag = [e.clientX, 0, e.clientY, 0]; steer.idle = 0; } }); addEventListener("pointermove", e => { if (steer.drag) { steer.drag[1] = clamp((e.clientX - steer.drag[0]) / 90, -1, 1); steer.drag[3] = steer.drag[2] - e.clientY > 40 ? 1 : 0; } }); addEventListener("pointerup", () => { steer.drag = null; });
+  stage.addEventListener("pointerdown", e => { if (hot) { steer.drag = [e.clientX, 0, e.clientY, 0]; steer.idle = 0; } }); addEventListener("pointermove", e => { if (steer.drag) { steer.drag[1] = clamp((e.clientX - steer.drag[0]) / 90, -1, 1); steer.drag[3] = steer.drag[2] - e.clientY > 40 ? 1 : 0; } }); for (const k of ["pointerup", "pointercancel"]) addEventListener(k, () => { steer.drag = null; });
   async function storm() {
     party = S.over; busy = true;
     const n = await ask_("ששון", party ? "כולם כבר על הגדר. יורדים אליהם?" : "אתה מבין מה זה? שוטרים, קנס, ואולי לילה בתא. אם אתה קופץ, מאה איש קופצים אחריך.", [party ? "יורדים. כולם!" : "קופצים. כולם אחריי!", party ? "לא. חוגגים מפה." : "לא. נשארים ביציע."], 14); if (n) { busy = false; if (!party) tell("ששון נושם. 'טוב. אז בקול.'"); return; }
@@ -113,7 +113,7 @@ const ACTS = (() => {
     const list = FANS.filter(p => p.side === 0 && !p.job && p.seat.row < 6 && Math.abs(p.z) > 6.5 && Math.abs(p.z) < 27).sort((a, b) => a.seat.row - b.seat.row + Math.random() * 3 - 1.5).slice(0, 96); let i = 0;
     for (const p of list) { const at = 0.2 + (i++ / list.length) * 6 + Math.random(); later(at, () => { if (!hot || p.job) return; const r = man(p.kind, p.x, p.z, { fan: p, top: 4.6 + Math.random() * 1.8, glad: Math.random() < 0.45, still: "upStand", yaw: Math.PI / 2, y: p.floor }); if (!r) return; p.job = "away"; nearNow.delete(p); hideAt.setY(p.no, 1); hideAt.needsUpdate = true; r.gate = p.z + rand(-1.5, 1.5); r.path = [[FRONT + 1.6, p.z, 0.6], [-LX + rand(1, 6), r.gate], ...roam()]; r.done = q => { if (!q.path.length && !q.back && !q.held) q.path = [party && Math.random() < 0.6 ? [clamp(TEAM_[OURS_AT][4].x + rand(-5, 5), -LX + 1, 10), rand(-9, 9), 1.5] : roam()[0]]; }; }); }
     /* אתה */
-    hero_ = { x: HERO_AT.x, z: HERO_AT.z, y: HERO_AT.y, yaw: Math.PI / 2, v: 0, air: 1, free: 0, hits: 0, home: false }; steer.idle = 9; me.running = true; hint.hidden = false; hint.firstChild.textContent = "ימינה ושמאלה: פונים · למעלה: ספרינט · חוזרים ליציע לפני שתופסים אותך";
+    hero_ = { x: HERO_AT.x, z: HERO_AT.z, y: HERO_AT.y, yaw: Math.PI / 2, v: 0, air: 1, free: 0, hits: 0, home: false }; steer.idle = 9; me.running = true; hint.hidden = false; hint.firstChild.textContent = DEVICE.touch ? "הג'ויסטיק מכוון, ולמעלה זה ספרינט. חוזרים ליציע לפני שתופסים אותך" : "ימינה ושמאלה: פונים · למעלה: ספרינט · חוזרים ליציע לפני שתופסים אותך";
     later(1.2, () => guards(party ? 4 : 8, party ? 4.4 : 5.2)); later(party ? 14 : 7, () => { if (hot) cops(party ? 3 : 7, party ? 4.9 : 5.9); }); if (!party) later(20, () => { if (hot) { cops(6, 6.3); tell("עוד שוטרים נכנסים מהמנהרה. זמן לחזור!"); } });
   }
   const roam = () => Array.from({ length: 2 }, () => [rand(-LX + 6, 8), rand(-24, 24), 1.5]);
@@ -129,6 +129,7 @@ const ACTS = (() => {
   }
   /* הריצה של השחקן: רץ לבד קדימה, והחיצים או האצבע מכוונים. מי שלא נוגע, רץ לעיגול האמצע וחוזר */
   function dash(dt) {
+    if (PAD.on) { steer.l = Math.max(0, -PAD.s); steer.r = Math.max(0, PAD.s); steer.up = PAD.f > 0 ? 1 : 0; padded = true; } else if (padded) { steer.l = steer.r = steer.up = 0; padded = false; }
     const h = hero_; if (!h || h.home) return; h.free = Math.max(0, h.free - dt); let turn = 0, fast = 0;
     if (h.busy) h.v += (0 - h.v) * Math.min(1, dt * 8);
     else {

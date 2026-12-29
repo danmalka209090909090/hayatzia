@@ -2,7 +2,10 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a0e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="היציע">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon/icon-192.png"><link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
+<script src="device.js"></script>
 <title>היציע — המשחק</title>
 <link rel="stylesheet" href="play.css">
 <style>
@@ -16,6 +19,8 @@
   #breath { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); width:min(560px, 92vw); text-align:center; text-shadow:0 2px 6px #000; pointer-events:none; } #breath b { font-size:15px; } #breath i { display:block; height:8px; margin-top:7px; background:rgba(12,10,14,.8); border-radius:4px; overflow:hidden; } #breath u { display:block; height:100%; width:100%; background:#f4efe8; }
   #dark { position:fixed; inset:0; background:#050406; opacity:0; pointer-events:none; transition:opacity .8s; display:grid; place-content:center; text-align:center; padding:24px; } #dark.on { opacity:1; pointer-events:auto; } #dark h2 { font-size:clamp(38px, 8vw, 74px); margin:0 0 10px; } #dark p { font-size:19px; max-width:560px; margin:0 auto; color:#cfc7cc; line-height:1.5; }
   #frame { position:fixed; border:2px solid #f4efe8; border-radius:4px; pointer-events:none; box-shadow:0 4px 18px #0009; }
+  .touch #acts small { display:none; } .touch #pad { bottom:calc(92px + var(--sb)); } #board { top:calc(12px + var(--st)); } #event { top:calc(72px + var(--st)); } #bar { bottom:calc(14px + var(--sb)); } #breath { bottom:calc(20px + var(--sb)); } #acts { margin-right:var(--sr); }
+  @media (max-height:500px) { #board { font-size:14px; } #board > * { padding:4px 10px; } #board .n { font-size:12.5px; border-width:3px; } #digits { font-size:18px; min-width:64px; } #event { top:52px; font-size:15px; padding:5px 12px; } .touch #bar button { min-height:36px; padding:4px 9px; font-size:13px; } .touch #acts button { min-height:34px; padding:3px 10px; font-size:13px; } #song { bottom:60px; font-size:16px; } #shout { font-size:44px; top:16vh; } #breath b { font-size:13px; } }
   @media (max-width:640px) { #board { font-size:15px; } #board > * { padding:6px 8px; } #board .n { font-size:12px; } #digits { font-size:20px; min-width:64px; } #bar button { padding:6px 9px; font-size:13px; } #song { bottom:104px; } #acts { right:8px; gap:5px; } #acts button { padding:6px 9px; font-size:13px; } #acts small { display:none; } }
 </style>
 </head>
@@ -31,7 +36,7 @@
 <div id="cover"><div>
   <h1 id="coverTitle">יום משחק</h1>
   <p id="coverText"></p>
-  <p class="help" id="coverHelp">המצלמה עובדת לבד: היציע, המשחק והתגובה של האנשים. אפשר גם לבחור לבד עם 1 עד 4, ולהסתכל לצדדים עם החיצים.</p>
+  <p class="help" id="coverHelp" data-touch="המצלמה עובדת לבד: היציע, המשחק והתגובה של האנשים. הכפתורים למטה מחליפים מבט, והכפתורים בצד הם ההחלטות שלך ביציע. גוררים אצבע כדי להסתכל לצדדים.">המצלמה עובדת לבד: היציע, המשחק והתגובה של האנשים. אפשר גם לבחור לבד עם 1 עד 4, ולהסתכל לצדדים עם החיצים.</p>
   <button type="button" class="main" id="enter" disabled>טוען…</button>
   <p><a href="bar.html" style="color:#b8afbd">חזרה לסיפור</a> · <a href="songs.html" style="color:#b8afbd">השירים של היציע</a> · <a href="tifo.html" style="color:#b8afbd">שולחן הציור</a></p>
 </div></div>
@@ -124,9 +129,9 @@ function end(skipped) {
 }
 
 /* ---------- מצלמות: היציע, האנשים, המגרש ---------- */
-let view = "auto", shot = null, auto_ = "stand", autoT = 9; const eye = EYE.clone(), aim = new THREE.Vector3(0, 0, 0), wantEye = new THREE.Vector3(), wantAim = new THREE.Vector3(), small = new THREE.PerspectiveCamera(40, 1.6, 0.12, 700), sEye = new THREE.Vector3(), sAim = new THREE.Vector3(); let zoom = 60, last_ = "", inset = true, drift = 0, lookX = 0, lookY = 0;
+let view = "auto", shot = null, auto_ = "stand", autoT = 9; const eye = EYE.clone(), aim = new THREE.Vector3(0, 0, 0), wantEye = new THREE.Vector3(), wantAim = new THREE.Vector3(), small = new THREE.PerspectiveCamera(40, 1.6, 0.12, 700), sEye = new THREE.Vector3(), sAim = new THREE.Vector3(); let zoom = 60, last_ = "", inset = !DEVICE.phone, drift = 0, lookX = 0, lookY = 0;
 const keys = new Set(); addEventListener("keydown", e => { if (/^Arrow/.test(e.code)) { keys.add(e.code); e.preventDefault(); } const v = { Digit1: "auto", Digit2: "stand", Digit3: "fans", Digit4: "pitch" }[e.code]; if (v && !$("bar").hidden) { view = v; buttons(); } }); addEventListener("keyup", e => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
-let drag = null; stage.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; }); addEventListener("pointermove", e => { if (!drag || ACTS.hot) return; lookX += (e.clientX - drag[0]) * 0.004; lookY += (e.clientY - drag[1]) * 0.003; drag = [e.clientX, e.clientY]; }); addEventListener("pointerup", () => { drag = null; });
+let drag = null; stage.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; }); addEventListener("pointermove", e => { if (!drag || ACTS.hot) return; lookX += (e.clientX - drag[0]) * 0.004; lookY += (e.clientY - drag[1]) * 0.003; drag = [e.clientX, e.clientY]; }); for (const k of ["pointerup", "pointercancel"]) addEventListener(k, () => { drag = null; });
 function cut(name, seconds, who) { shot = { name, left: seconds, who }; }
 /* ממלא מאיפה ולאן מסתכלים. מחזיר זווית עדשה */
 function angle(name, from, to, who) {
@@ -179,7 +184,7 @@ const HERO_AT = { x: -LX - 6.1, z: 0.6, y: 0.95 }; if (M.ours > 60) { put(box(1.
 <script>
 "use strict";
 function frame(dt) {
-  if (!ready) return; livePitchSafe(dt); const name = film(dt), b = beatNow(), fire = Math.min(1, FLARES.filter(f => f.power > 0).length / 12); ACTS.live(dt); if (S.run) embers(dt); SHOW?.live(dt); liveStands(dt, b, fire * 0.8); drawPlayers(dt); liveGround(dt); liveFlares(dt);
+  if (!ready) return; livePitchSafe(dt); const name = film(dt), b = beatNow(), fire = Math.min(1, FLARES.filter(f => f.power > 0).length / 12); PAD.show(ACTS.hot && !!ACTS.hero && !ACTS.hero.home && !ACTS.asking); ACTS.live(dt); if (S.run) embers(dt); SHOW?.live(dt); liveStands(dt, b, fire * 0.8); drawPlayers(dt); liveGround(dt); liveFlares(dt);
   if (me) { const m = MOOD.now[0]; me.arm = ACTS.hot && !ACTS.hero?.home ? null : m === SAD ? "head" : m === GOAL ? "up" : m === SING ? "horn" : m === CLAP ? "clap" : null; me.beat = b; me.update(dt); me.root.position.y = HERO_AT.y; hornProp.visible = me.arm === "horn"; if (hornProp.visible) { me.person.model.getObjectByName("Bip01_R_Hand").getWorldPosition(hornProp.position); hornProp.position.y -= 0.03; hornProp.rotation.set(0, me.root.rotation.y, 0); } }
   if (!paused) { music(dt); if (S.run) { S.t += dt * RATE(); const base = S.half * 45, minute = Math.floor(S.t), text = minute >= base ? `${base}+${Math.min(minute - base + 1, G.extra[S.half - 1])}'` : `${minute + 1}'`; if (text !== S.clock) { S.clock = text; $("clock").textContent = `\u2066${text}\u2069`; drawScreen(score, text); } } }
   renderer.render(scene, camera); drawInset(name);
@@ -190,7 +195,7 @@ $("homeName").textContent = M.home; $("awayName").textContent = M.away; $("homeN
 (async () => {
   try {
     await loadLogo(); let done = 0; const total = KINDS + 4, tick = () => { $("enter").textContent = `האצטדיון מתמלא… ${Math.min(99, Math.round(++done / total * 100))}%`; };
-    const hdr = await new THREE.RGBELoader().setDataType(THREE.FloatType).loadAsync(HAVEN + "stadium_01_2k.hdr"), pm = new THREE.PMREMGenerator(renderer); { const d = hdr.image.data; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = Math.min(6, d[i + k]) * 0.4; } scene.environment = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
+    const hdr = await new THREE.RGBELoader().setDataType(THREE.FloatType).loadAsync(HAVEN + "stadium_01_2k.hdr"); skyLight(hdr, d => { for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = Math.min(6, d[i + k]) * 0.4; });
     await Promise.all([loadTeams(tick), loadFans(tick)]); const mine = await makePerson(look.character, makeLayers(2048, 1024)); outfit(mine, look); me = new Actor("me", NAME, mine, HERO_AT.x, HERO_AT.z, -Math.PI / 2); me.speed = 1; scene.add(hornProp); tick();
     for (const k of Object.keys(bases)) { const b = await bases[k]; for (const t of [...Object.values(b.skin), b.lashes?.texture]) if (t) { t.dispose(); t.image = { width: 1, height: 1, data: null }; } b.tris.length = 0; delete bases[k]; } for (const k of Object.keys(recorded)) delete recorded[k];   // מפנים זיכרון, כולם כבר צבועים
     seatEveryone(); raise(); if (SHOW) { await TIFO.ready(SHOW.plan); SHOW.build(); } await Promise.all(pending_); settleRoom([ballMesh, cards, me.root, hornProp, cardProp, ...Object.values(NETS).map(n => n.geo)]); board(); lineUp(0, true); calm(); zero = clockNow(); settle = 60; ready = true; view = "auto"; cut("fans", 9999);

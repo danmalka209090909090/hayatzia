@@ -5,3 +5,4 @@ assets/rocketbox/f_*
 # חבילת הדרכות של צד שלישי, מתקינים אותה לפי skills-lock.json
 .claude/skills/
 .claude/settings.local.json
+out/

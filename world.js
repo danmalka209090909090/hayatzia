@@ -4,12 +4,12 @@
 const stage = $("stage");
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
 const FULL = 3840 * 2160;
-let quality = 0.26, lowest = 0.1;                                      // מתחת ל־4K כי יש הרבה אנשים, ויורד אם צריך
+let quality = DEVICE.quality, lowest = DEVICE.lowest;                                      // מתחת ל־4K כי יש הרבה אנשים, ויורד אם צריך
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 renderer.physicallyCorrectLights = true;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-stage.append(renderer.domElement);
+stage.append(renderer.domElement); lightLoads();
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x050304); scene.fog = new THREE.FogExp2(0x1c120c, 0.03);
 const camera = new THREE.PerspectiveCamera(52, 1, 0.08, 40);
 function resize() {
@@ -17,12 +17,20 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 0.9 ? 66 : 52; camera.updateProjectionMatrix();
 }
 resize(); addEventListener("resize", resize);
-let settle = 60, frames = 0, spent = 0;
+let settle = 60, frames = 0, spent = 0, before_ = null, stuck = 0;
 function pace(dt) {
-  if (settle > 0 || document.hidden || dt > 0.25) { settle--; frames = spent = 0; return; }
-  frames++; spent += dt; if (frames < 45) return;
-  if (spent / frames > 1 / 38 && quality > lowest) { quality = Math.max(lowest, quality * 0.8); resize(); settle = 20; }
+  if (settle > 0 || document.hidden || dt > 1) { settle--; frames = spent = 0; return; }
+  frames++; spent += Math.min(0.2, dt); if (frames < 45 && spent < 4) return; const each = spent / frames;
+  /* אם הקטנו פעמיים וזה לא עזר, הבעיה לא בגודל התמונה (למשל אייפון בחיסכון סוללה): מחזירים ולא נוגעים */
+  if (before_ && each > before_.each * 0.94 && ++stuck > 1) { quality = before_.first; lowest = 9; before_ = null; resize(); settle = 20; }
+  else if (each > 1 / 38 && quality > lowest) { before_ = { each, first: before_?.first ?? quality }; if (each < before_.each) stuck = 0; quality = Math.max(lowest, quality * (each > 1 / 20 ? 0.62 : 0.8)); resize(); settle = 20; } else { before_ = null; stuck = 0; }
   frames = spent = 0;
+}
+
+/* השמיים מאירים את המקום. אייפון והרבה טלפונים לא יודעים לקרוא תמונה במספרים ארוכים, אז ממירים לקצרים */
+function skyLight(hdr, change) {
+  const d = hdr.image.data, half = new Uint16Array(d.length); change(d); for (let i = 0; i < d.length; i++) half[i] = THREE.DataUtils.toHalfFloat(Math.min(65000, d[i])); hdr.image.data = half; hdr.type = THREE.HalfFloatType; hdr.needsUpdate = true;
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
 }
 
 /* ---------- חומרים ---------- */
@@ -32,7 +40,7 @@ const pending_ = [];                                     // כל מה שצריך
 const pictures_ = new THREE.TextureLoader();
 function photo(url, color = true) {
   let t; pending_.push(new Promise((ok, no) => { t = pictures_.load(url, ok, undefined, () => no(new Error(url))); }));
-  if (color) t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+  if (color) t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, DEVICE.sharp); return t;
 }
 const std = o => new THREE.MeshStandardMaterial(o);
 const scanned = (name, extra) => std({ map: photo(`${HAVEN}${name}/color.jpg`), normalMap: photo(`${HAVEN}${name}/normal.jpg`, false), roughnessMap: photo(`${HAVEN}${name}/rough.jpg`, false), ...extra });
@@ -40,7 +48,7 @@ const METAL = std({ color: 0x35353a, roughness: 0.42, metalness: 0.9 }), CHROME 
 const BRASS = std({ color: 0xa8824a, roughness: 0.32, metalness: 1 }), BLACK = std({ color: 0x0d0d0f, roughness: 0.7 });
 function drawing(w, h, paint, color = true) {
   const c = document.createElement("canvas"); c.width = w; c.height = h; paint(c.getContext("2d", { willReadFrequently: true }), w, h);
-  const t = new THREE.CanvasTexture(c); if (color) t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); if (color) t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, DEVICE.sharp); return t;
 }
 function put(geo, mat, x, y, z, parent = scene) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), tube = (a, b, h, n = 24) => new THREE.CylinderGeometry(a, b, h, n);

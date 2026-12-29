@@ -1,0 +1,57 @@
+name: devices
+on:
+  workflow_dispatch:
+  push:
+    branches: [devices]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo safaridriver --enable
+      - run: |
+          safaridriver -p 4455 & sleep 3
+          printf '#!/bin/sh\necho "$1" > shot.txt\nfor i in $(seq 1 60); do [ -f shot.txt ] || exit 0; sleep 0.5; done\nexit 1\n' > shot.sh && chmod +x shot.sh
+          node tests/devices.mjs mac './shot.sh {}' & T=$!
+          sleep 2; node tests/safari.mjs & wait $T
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: out }
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          ID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]" | head -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl list devices available | grep $ID
+          xcrun simctl bootstatus $ID -b
+          node tests/devices.mjs iphone "xcrun simctl io $ID screenshot {}" & T=$!
+          sleep 20; xcrun simctl openurl $ID http://localhost:8899/ || (sleep 30; xcrun simctl openurl $ID http://localhost:8899/)
+          wait $T
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone, path: out }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash tests/android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android, path: out }

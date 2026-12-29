@@ -1,7 +1,7 @@
 /* הקהל ביציעים. מי שקרוב למצלמה הוא אדם תלת ממדי מלא שזז, וכל השאר תמונות של אותם אנשים בדיוק,
    שצולמו כאן בטעינה מכל הכיוונים ובכל התנוחות. ככה כל האצטדיון מלא והמחשב לא נתקע */
 "use strict";
-const FANS = [], VIEWS = 5, POSES = 8, CELL_W = 128, CELL_H = 224, COLS = 32, KINDS = 18, CELL_M = 1.3, NEAR = 8.5, NEAR_MAX = 26;
+const FANS = [], VIEWS = 5, POSES = 8, [CELL_W, CELL_H] = DEVICE.cell, COLS = 32, KINDS = 18, CELL_M = 1.3, NEAR = 8.5, NEAR_MAX = DEVICE.near;
 setMoves([["idle", IDLE_], ["clapStand", 64], ["pumpStand", 64], ["upStand", 64], ["booStand", 64], ["headStand", WALK_], ["flagStand", 64], ["flareStand", WALK_], ["sit", 1], ["walk", WALK_], ["run", WALK_], ["runUp", WALK_]]);
 /* מצב הרוח של כל קבוצת קהל: 0 שלנו, 1 האולטראס שלהם, 2 שאר הקהל הביתי, 3 סדרנים */
 const MOOD = { now: [1, 1, 0, 0], was: [0, 0, 0, 0], since: [9, 9, 9, 9], level: [0.7, 0.6, 0.1, 0] }, WATCH = 0, SING = 1, GOAL = 2, SAD = 3, BOO = 4, CLAP = 5, DOWN = 6;
@@ -105,7 +105,7 @@ function raise() {
 }
 function flags_(side, bigs, smalls, full) {
   const own = FANS.filter(p => p.side === side), rows = Math.max(...own.map(p => p.seat.row)); const add_ = (n, big, from, to) => { for (let i = 0; i < n; i++) { const list = own.filter(p => !p.job && p.seat.row >= from * rows && p.seat.row <= to * rows && !POLES.some(q => Math.hypot(q.p.x - p.x, q.p.z - p.z) < (big ? 4.6 : 1.7)) && !(p.x > EYE.x - 2 && p.x < EYE.x + (big ? 14 : 8) && Math.abs(p.z - EYE.z) < (big ? 8 : 4))), p = list[Math.floor(Math.random() * list.length)]; if (!p) continue; p.job = "flag"; hideAt.setY(p.no, 2); POLES.push({ p, big, k: i % 2 + side * 2 }); } };
-  if (!own.length) return; const k = Math.min(1, own.length / full); add_(Math.round(bigs * k), 1, 0.05, 0.85); add_(Math.round(smalls * k), 0, 0.02, 0.97);
+  if (!own.length) return; const k = Math.min(1, own.length / full) * DEVICE.flags; add_(Math.round(bigs * k), 1, 0.05, 0.85); add_(Math.round(smalls * k), 0, 0.02, 0.97);
 }
 function boards_() {
   const words = [ORG, `${PLACE} לא הולכת לבד`, "קול אחד"], art = badge();

@@ -2,7 +2,10 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a0e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="היציע">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon/icon-192.png"><link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
+<script src="device.js"></script>
 <title>היציע — הצעדה</title>
 <link rel="stylesheet" href="play.css">
 <style>
@@ -12,7 +15,9 @@
   #song small { display:block; font-size:14px; font-weight:600; color:#d8cfdc; }
   #prompt { bottom:27vh; }
   #talk { bottom:3vh; width:min(600px, calc(100vw - 300px)); }
-  @media (max-width:700px) { #talk { width:calc(100vw - 24px); bottom:170px; } #song { left:12px; right:140px; } }
+  .touch #prompt { bottom:calc(200px + var(--sb)); } #drum { bottom:calc(3vh + var(--sb)); right:calc(16px + var(--sr)); }
+  @media (max-height:500px) { #song { bottom:104px; left:170px; right:170px; font-size:19px; } #ring { width:92px; height:92px; } .touch #prompt { bottom:150px; } #talk { width:calc(100vw - 330px); } }
+  @media (max-width:700px) { #talk { width:calc(100vw - 24px); bottom:170px; } #song { left:12px; right:140px; } .touch #song { left:12px; right:12px; bottom:calc(214px + var(--sb)); } .touch #talk { bottom:calc(214px + var(--sb)); } }
 </style>
 </head>
 <body>
@@ -35,7 +40,7 @@
 <div id="cover"><div>
   <h1 id="coverTitle">הצעדה</h1>
   <p id="coverText"></p>
-  <p class="help" id="coverHelp">אתה צועד לבד עם כולם, והמסך זז איתך. החיצים או WASD: לזוז בין האנשים או לצאת הצידה.<br>רווח, כשהעיגול נסגר: לשיר על הקצב. לדבר עם מישהו: להתקרב ורווח.</p>
+  <p class="help" id="coverHelp" data-touch="אתה צועד לבד עם כולם, והמסך זז איתך. הג'ויסטיק בצד: לזוז בין האנשים או לצאת הצידה.<br>כשהעיגול נסגר, לוחצים עליו ושרים על הקצב. כדי לדבר עם מישהו, מתקרבים ולוחצים על הכפתור.">אתה צועד לבד עם כולם, והמסך זז איתך. החיצים או WASD: לזוז בין האנשים או לצאת הצידה.<br>רווח, כשהעיגול נסגר: לשיר על הקצב. לדבר עם מישהו: להתקרב ורווח.</p>
   <button type="button" class="main" id="enter" disabled>טוען…</button>
   <p><a href="bar.html" style="color:#b8afbd">חזרה לסיפור</a> · <a href="songs.html" style="color:#b8afbd">השירים של היציע</a> · <a href="tifo.html" style="color:#b8afbd">שולחן הציור</a></p>
 </div></div>
@@ -185,8 +190,8 @@ const REST = SONGS.filter(s => !THEIRS.includes(s)), SET = [...mix(THEIRS), ...m
 let holders = [], officers = [], strangers = [];
 const needed = [...new Set(["sasson", "omer", "nir", ...PLAN.flatMap(id => EVENTS[id].cast)])];
 async function loadPeople() {
-  await loadLogo(); const all = [...new Set(others)]; for (const i of [look.character, ...all]) loadBase(i).catch(() => {});
-  const fans = 12, total = needed.length + fans + 4; let done = 0; const tick = () => { $("enter").textContent = `כולם מתאספים… ${Math.min(99, Math.round(++done / total * 100))}%`; };
+  await loadLogo(); const all = [...new Set(others)]; if (!DEVICE.phone) for (const i of [look.character, ...all]) loadBase(i).catch(() => {});
+  const fans = DEVICE.fans, total = needed.length + fans + 4; let done = 0; const tick = () => { $("enter").textContent = `כולם מתאספים… ${Math.min(99, Math.round(++done / total * 100))}%`; };
   const mine = await makePerson(look.character, makeLayers(4096, 2048)); outfit(mine, look); me = new Actor("me", NAME, mine, 0.4, front + 6.2, Math.PI); me.speed = PACE; tick();
   for (const id of needed) {
     const c = CAST[id], p = await makePerson(c.base, makeLayers(2048, 1024)); outfit(p, { ...plainLook, ...c.look }); const a = people[id] = new Actor(id, c.name, p, 0, 0, Math.PI); a.shape = c.shape; a.led = true;
@@ -205,7 +210,7 @@ function gather() {                                      // כל אחד מקבל
   const crowd = mix(CROWD.filter(p => p.fan)), spots = [];
   for (let r = 0; r < 12; r++) for (let c = 0; c < 7; c++) { const x = (c - 3) * 1.02 + (Math.random() - 0.5) * 0.42, z = 1.5 + r * 1.22 + (Math.random() - 0.5) * 0.5; if (!Object.entries(SLOTS).some(([id, [a, b]]) => people[id] && Math.hypot(a - x, b - z) < 0.75)) spots.push([x, z]); }
   holders = crowd.splice(0, 5); holders.forEach((p, i) => { p.ox = (i - 2) * 1.35; p.oz = 0.05; p.job = "hold"; });
-  const flags = crowd.filter((p, i) => i % 3 === 0).slice(0, 26); flags.forEach(p => { p.job = "flag"; p.scarfed = false; }); crowd.forEach((p, i) => { [p.ox, p.oz] = spots[i] || [(Math.random() - 0.5) * 6, 16 + Math.random() * 2]; });
+  const flags = crowd.filter((p, i) => i % 3 === 0).slice(0, Math.round(26 * DEVICE.flags)); flags.forEach(p => { p.job = "flag"; p.scarfed = false; }); crowd.forEach((p, i) => { [p.ox, p.oz] = spots[i] || [(Math.random() - 0.5) * 6, 16 + Math.random() * 2]; });
   for (const p of CROWD.filter(p => p.fan)) { p.x = p.ox; p.z = front + p.oz; p.yaw = Math.PI; }
   strangers.forEach((p, i) => { const s = i % 2 ? 1 : -1; p.x = s * (6.1 + Math.random() * 0.4); p.z = START - 16 - i * 14 - Math.random() * 6; p.y = 0.14; p.yaw = -s * Math.PI / 2 + Math.random() - 0.5; });
   FLAGS.push(...flags.map(p => ({ on: () => !p.hidden && p.seen, at: o => handOf(p, 0, o), yaw: () => p.yaw })));
@@ -294,6 +299,7 @@ addEventListener("keyup", e => keys.delete(MOVE[e.code])); addEventListener("blu
 $("line").onclick = () => advance?.(); $("ring").onpointerdown = e => { e.preventDefault(); if (mode === "walk") sing(); }; $("prompt").onclick = () => { interact(); $("prompt").blur(); };
 stage.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, far: 0 }; });
 addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6) { camYaw -= dx * 0.006; camPitch = Math.max(0.02, Math.min(0.8, camPitch + dy * 0.004)); drag.rest = 2; } });
+addEventListener("pointercancel", () => { drag = null; });
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(UP, 0); let walkTo = null, looked = 0;
 addEventListener("pointerup", e => {
   const click = drag && drag.far <= 6; if (drag && !click) looked = 2.5; drag = null; if (!click) return; if (advance) return advance(); if (mode !== "walk") return;
@@ -302,7 +308,7 @@ addEventListener("pointerup", e => {
 });
 const blocked = (x, z) => Math.abs(x) > WALK - 0.4 || z > START + 14 || z < END - 1 || PARKED.some(([px, pz]) => Math.abs(x - px) < 1.12 && Math.abs(z - pz) < 2.4);
 function walk(dt) {
-  const f = (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0), s = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0); let vx = 0, vz = 0; looked = Math.max(0, looked - dt);
+  const f = PAD.on ? PAD.f : (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0), s = PAD.on ? PAD.s : (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0); let vx = 0, vz = 0; looked = Math.max(0, looked - dt);
   if (me.slot) { vx = (me.slot[0] - me.x) * 3; vz = -pace_ * PACE + (front + me.slot[1] - me.z) * 3; }
   else if (f || s) {
     walkTo = null; let a;                                 // המסך תמיד מאחורי הגב, בלי עכבר
@@ -384,7 +390,7 @@ function finish() {
 const clock = new THREE.Clock(); let ready = false;
 function frame(dt) {
   if (!ready) { renderer.render(scene, camera); return; }
-  const b = beatNow(); if (mode === "walk") walk(dt); else if (!me.path.length) me.moving = false;
+  PAD.show(mode === "walk"); const b = beatNow(); if (mode === "walk") walk(dt); else if (!me.path.length) me.moving = false;
   if (me.keep > 0) { me.keep -= dt; if (me.keep <= 0) { me.keep = 0; me.arm = me.always || null; } } else if (me.pumped > 0) { me.pumped -= dt; if (me.pumped <= 0) me.arm = me.always || null; }
   near_ = [me, ...cast().filter(a => a.root.visible)]; const crowdFrom = near_; if (mode === "walk") near_ = [...near_, ...[1, 1.9, 2.8].map(d => ({ x: me.x - Math.sin(camYaw) * d, z: me.z - Math.cos(camYaw) * d }))]; march(dt); near_ = crowdFrom;   // משאירים פתח מאחוריך, כדי שתמיד תראה את עצמך me.root.position.y += ((Math.abs(me.x) > ROAD + 0.05 ? 0.14 : 0) - me.root.position.y) * Math.min(1, dt * 12);
   for (const a of near_) { a.beat = b; a.update(dt); } film(dt); moveCrowd(dt, b); carry(dt); liveStreet(dt, mode === "cover" || shot ? camera.position.z : me.z); liveFlares(dt); music(dt);
@@ -402,7 +408,7 @@ $("coverText").textContent = `${BIG ? MATCHES[match] + ". " : ""}${AIR.name}. כ
   try {
     await Promise.all([loadPeople(), streetReady]); paintCloth(); snare(people.omer); if (role === "תוף") snare(me); else if (role === "מגפון") scene.add(hornProp); else { me.always = me.arm = "flag"; FLAGS.push({ on: () => me.root.visible && me.arm === "flag", at: o => handBone(me, o), yaw: () => me.root.rotation.y }); }
     zero = clockNow(); ready = true; settle = 60; tellRing("שיר!"); $("enter").disabled = false; $("enter").textContent = "יוצאים לצעדה"; $("enter").focus();
-    $("enter").onclick = () => { startSound(streetSounds); SET.forEach(Sing.prepare); Sing.mine().then(l => SET.splice(1, 0, ...l)); zero = clockNow(); lastBeat = lastRing = struck = -1; songStart = 4; $("cover").hidden = true; for (const id of ["goal", "meters", "sound", "drum", "song"]) $(id).hidden = false; $("drumInfo").textContent = "רווח, על הקצב"; showStats(); mode = "walk"; goal("תתכוננו, יוצאים"); $("enter").blur(); story(); };
+    $("enter").onclick = () => { startSound(streetSounds); SET.forEach(Sing.prepare); Sing.mine().then(l => SET.splice(1, 0, ...l)); zero = clockNow(); lastBeat = lastRing = struck = -1; songStart = 4; $("cover").hidden = true; for (const id of ["goal", "meters", "sound", "drum", "song"]) $(id).hidden = false; $("drumInfo").textContent = DEVICE.touch ? "לחץ על הקצב" : "רווח, על הקצב"; showStats(); mode = "walk"; goal("תתכוננו, יוצאים"); $("enter").blur(); story(); };
   } catch (e) { console.error(e); $("enter").textContent = "הצעדה לא נטענה. צריך חיבור לאינטרנט, ולפתוח דרך האפליקציה"; }
 })();
 </script>

@@ -8,7 +8,7 @@ const SKY = { dusk: { name: "שעת בין ערביים", top: "#16223f", mid: "
   rain: { name: "אחרי הגשם", top: "#07090f", mid: "#141a26", low: "#3a3438", fog: 0x1c1e27, density: 0.02, fill: 0.5, sky: 0x66749a, wet: 1, exposure: 1.05 } };
 const weather = new URLSearchParams(location.search).get("sky") in SKY ? new URLSearchParams(location.search).get("sky") : ["dusk", "night", "rain"][Math.random() * 3 | 0], AIR = SKY[weather];
 const START = 6, END = -138, ROAD = 4.1, WALK = 7.1;     // תחילת הרחוב, השער, חצי רוחב הכביש, קו הבניינים
-renderer.toneMappingExposure = AIR.exposure; quality = 0.22; lowest = 0.15; resize(); camera.far = 260; camera.updateProjectionMatrix();
+renderer.toneMappingExposure = AIR.exposure; if (!DEVICE.light) { quality = 0.22; lowest = 0.15; } resize(); camera.far = 260; camera.updateProjectionMatrix();
 scene.background = new THREE.Color(AIR.fog); scene.fog = new THREE.FogExp2(AIR.fog, AIR.density);
 
 /* ---------- שמיים ואור ---------- */
@@ -21,7 +21,7 @@ scene.background = new THREE.Color(AIR.fog); scene.fog = new THREE.FogExp2(AIR.f
   const dome = new THREE.Mesh(new THREE.SphereGeometry(220, 32, 20), new THREE.MeshBasicMaterial({ map: art, side: THREE.BackSide, fog: false, depthWrite: false })); dome.renderOrder = 9; dome.frustumCulled = false; scene.add(dome); scene.userData.dome = dome;
 }
 scene.add(new THREE.HemisphereLight(AIR.sky, weather === "dusk" ? 0x6b4a3a : 0x2b2420, AIR.fill));
-const moon = new THREE.DirectionalLight(weather === "dusk" ? 0xffb48a : 0x9db4ff, weather === "dusk" ? 1.5 : 0.7); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03; moon.shadow.radius = 4;
+const moon = new THREE.DirectionalLight(weather === "dusk" ? 0xffb48a : 0x9db4ff, weather === "dusk" ? 1.5 : 0.7); moon.castShadow = true; moon.shadow.mapSize.set(DEVICE.shadow, DEVICE.shadow); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03; moon.shadow.radius = 4;
 Object.assign(moon.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 }); scene.add(moon, moon.target);
 
 /* ---------- חומרי הרחוב ---------- */
@@ -173,8 +173,7 @@ const streetReady = Promise.all(pending_).then(async () => {
   const wires = []; { const s = rnd() < 0.5 ? -1 : 1, x = s * (WALK - 0.35); let prev = null; for (let z = START + 8; z > END + 8; z -= 24) { set(kit.modular_electricity_poles, scene, x, 0.14, z, Math.PI / 2 * 0); under(x, z, 0.8, 0.8, scene, 0.148); if (prev !== null) for (const dx of [-0.5, 0, 0.5]) for (let i = 0; i < 12; i++) for (const k of [i, i + 1]) { const u = k / 12; wires.push(x + dx, 6.85 - Math.sin(u * Math.PI) * 0.55, prev + (z - prev) * u); } prev = z; } }
   const line = new THREE.BufferGeometry(); line.setAttribute("position", new THREE.Float32BufferAttribute(wires, 3)); const cable = new THREE.LineSegments(line, new THREE.LineBasicMaterial({ color: 0x08080a })); cable.frustumCulled = false; scene.add(cable);
   stadium(); if (KIOSK.side) shine(KIOSK.x * 1.02, 1.9, KIOSK.z, 4.2, 0xffd9a0, 0.4);
-  const hdr = await new THREE.RGBELoader().setDataType(THREE.FloatType).loadAsync(HAVEN + "cobblestone_street_night_2k.hdr"), pm = new THREE.PMREMGenerator(renderer), power = weather === "dusk" ? 0.6 : 0.36; { const d = hdr.image.data; for (let i = 0; i < d.length; i += 4) { const g = (d[i] + d[i + 1] + d[i + 2]) / 3; for (let k = 0; k < 3; k++) d[i + k] = Math.min(60, (d[i + k] * 0.55 + g * 0.45 * [0.9, 0.98, 1.2][k]) * power); } }   // פחות כתום, וחשוך יותר
-  scene.environment = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
+  const hdr = await new THREE.RGBELoader().setDataType(THREE.FloatType).loadAsync(HAVEN + "cobblestone_street_night_2k.hdr"), power = weather === "dusk" ? 0.6 : 0.36; skyLight(hdr, d => { for (let i = 0; i < d.length; i += 4) { const g = (d[i] + d[i + 1] + d[i + 2]) / 3; for (let k = 0; k < 3; k++) d[i + k] = Math.min(60, (d[i + k] * 0.55 + g * 0.45 * [0.9, 0.98, 1.2][k]) * power); } });   // פחות כתום, וחשוך יותר
   streetPieces();
 });
 /* מאחד את הדברים הקטנים לקטעים של 24 מטר, כדי שמה שלא רואים לא יצויר */

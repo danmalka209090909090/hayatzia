@@ -83,7 +83,7 @@ let advance = null, speaking = null;
 async function say(who, text) {
   $("talk").hidden = false; $("answers").replaceChildren();
   const line = $("line"), b = document.createElement("b"), span = document.createElement("span"), more = document.createElement("small");
-  b.textContent = who.name; more.textContent = "לחיצה או רווח להמשך"; line.replaceChildren(b, span);
+  b.textContent = who.name; more.textContent = DEVICE.touch ? "לחיצה להמשך" : "לחיצה או רווח להמשך"; line.replaceChildren(b, span);
   if (speaking) speaking.talking = 0;
   speaking = who; who.talking = 1; babble(who);
   let skip = false; advance = () => { skip = true; };

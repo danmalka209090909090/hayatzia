@@ -2,7 +2,10 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a0e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="היציע">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon/icon-192.png"><link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
+<script src="device.js"></script>
 <title>היציע</title>
 <style>
   :root { --team:#c1121f; --team2:#ffffff; --card:rgba(20,18,26,.92); --line:#332e3b; --mute:#a9a1ad; }
@@ -39,6 +42,7 @@
   <h1>היציע</h1>
   <p class="sub" id="step">שלב 1: מי אתה?</p>
   <div id="app"></div>
+  <div data-install></div>
 </main>
 <script>
 "use strict";

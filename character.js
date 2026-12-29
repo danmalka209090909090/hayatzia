@@ -192,7 +192,7 @@ function loadLogo() {
   return image.decode().then(() => { logo = image; }, () => { logo = null; });
 }
 /* ---------- צביעת הבגדים על תמונת הדמות ---------- */
-const SIZE = 2048;                                       // רזולוציה מלאה של התמונה המקורית
+const SIZE = DEVICE.skin;                                       // רזולוציה מלאה של התמונה המקורית
 const SHIRT = 1, PANTS = 2, SHOES = 3, WAIST = 4, HAND = 5;
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
@@ -324,7 +324,7 @@ function blurred(values, radius) {                 // ממוצע של הסביב
 function hairMap(data) {
   const light = new Float32Array(SIZE * SIZE);
   for (let n = 0; n < light.length; n++) light[n] = (data[n * 4] + data[n * 4 + 1] + data[n * 4 + 2]) / 3;
-  const around = blurred(light, 14), weight = new Float32Array(SIZE * SIZE);
+  const around = blurred(light, Math.round(14 * SIZE / 2048)), weight = new Float32Array(SIZE * SIZE);
   let skin = 0, count = 0;                          // בהירות הלחיים
   for (let y = 0.33; y < 0.37; y += 0.002) for (const x of [0.41, 0.42, 0.58, 0.59]) { skin += light[(y * SIZE | 0) * SIZE + (x * SIZE | 0)]; count++; }
   skin /= count;
@@ -381,6 +381,7 @@ function layer(size, uniforms, code) {             // תמונה שכרטיס ה
 }
 const V = () => new THREE.Vector3();
 function makeLayers(bodySize, headSize = bodySize, strandSize = headSize / 2) {
+if (DEVICE.light) { const k = DEVICE.layer; bodySize = Math.max(256, bodySize * k); headSize = Math.max(256, headSize * k); strandSize = Math.max(64, strandSize * k); }
 const bodyLayer = layer(bodySize, { uBody: null, uMask: null, uAt: null, uArt: null, uTone: V(), uShirt: [V(), V(), V()], uPants: V(), uShoes: V(), uLight: V(), uDesign: 0, uFront: V(), uBack: V() }, `
 uniform sampler2D uBody, uMask, uArt; uniform isampler2D uAt;
 uniform vec3 uTone, uShirt[3], uPants, uShoes, uLight, uFront, uBack; uniform int uDesign;
@@ -440,7 +441,7 @@ void main() {
   c *= mix(uTone, vec3(1.), hair.r);
   if (uDye) c = mix(c, dye(c, uTint, hair.g, .4), hair.r);
   vec4 v = veil(uv);
-  c = mix(c, v.rgb * (mod(floor(uv.y * SIZE), 6.) < 2. ? .86 : 1.), v.a);
+  c = mix(c, v.rgb * (mod(floor(uv.y * 2048.), 6.) < 2. ? .86 : 1.), v.a);
   color = vec4(toLinear(clamp(c, 0., 1.)), 1.);
 }`);
 const strandLayer = layer(strandSize, { uHair: null, uTint: V(), uDye: false, uAround: 0.2 }, `
@@ -601,7 +602,17 @@ const DIR = "assets/rocketbox/";
 const manager = new THREE.LoadingManager();
 const blank = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 manager.setURLModifier(url => /\.(tga|png|jpg)$/i.test(url) && !url.startsWith("data:") ? blank : url);
-const fbx = new THREE.FBXLoader(manager), tga = new THREE.TGALoader();
+const fbx = new THREE.FBXLoader(manager);
+/* בטלפון נטענות אותן תמונות בגרסה קטנה, מתיקיית phone */
+function lightLoads() { renderer.capabilities.getMaxAnisotropy = (f => () => Math.min(DEVICE.sharp, f()))(renderer.capabilities.getMaxAnisotropy); }
+if (DEVICE.light) THREE.DefaultLoadingManager.setURLModifier(url => /(^|\/)assets\/(?!phone\/).*\.(jpg|hdr)$/.test(url) ? url.replace(/(^|\/)assets\//, "$1assets/phone/") : url);
+const pictureLoader = new THREE.TextureLoader();
+async function pixels(name) {                            // תמונה כמספרים, בגודל שהמכשיר מחזיק
+  const img = (await pictureLoader.loadAsync(`${DIR}${name}.jpg`)).image, c = document.createElement("canvas"); c.width = c.height = SIZE; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, SIZE, SIZE);
+  const data = new Uint8Array(g.getImageData(0, 0, SIZE, SIZE).data.buffer); c.width = c.height = 0; return data;
+}
+/* טלפון טוען דמות או שתיים בכל רגע, כדי לא למלא את הזיכרון */
+let loading_ = 0; const line_ = []; const turn_in = () => loading_ < DEVICE.loads ? (loading_++, null) : new Promise(go => line_.push(go)), turn_out = () => { const next = line_.shift(); if (next) next(); else loading_--; };
 function prepare({ tris, index, long, patterned, open, knitted, height, body, face, strands }) {
   const { weight, around } = hairMap(face), hair = new Uint8Array(SIZE * SIZE * 2);
   for (let n = 0; n < weight.length; n++) { hair[n * 2] = weight[n] * 255; hair[n * 2 + 1] = around[n]; }
@@ -641,19 +652,19 @@ const clips = {};                                        // התנועות מש�
 const motion = file => clips[file] || (clips[file] = fbx.loadAsync(DIR + file).then(f => f.animations[0], e => { delete clips[file]; throw e; }));
 const breath = () => new Promise(done => setTimeout(done));   // נותן למסך להמשיך לזוז בין שלבי הטעינה
 const bases = {};
-const loadBase = index => bases[index] || (bases[index] = makeBase(index).catch(e => { delete bases[index]; throw e; }));
+const loadBase = index => bases[index] || (bases[index] = (async () => { await turn_in(); try { return await makeBase(index); } finally { turn_out(); } })().catch(e => { delete bases[index]; throw e; }));
 async function makeBase(index) {
   const [folder, code] = CHARACTERS[index];
-  const texture = (name, kind = "color") => tga.loadAsync(`${DIR}${code}_${name}_${kind}.tga`);
+  const strands = async () => { const [data, alpha] = await Promise.all([pixels(`${code}_opacity_color`), pixels(`${code}_opacity_alpha`)]); for (let i = 3; i < data.length; i += 4) data[i] = alpha[i - 1]; return data; }, depth = name => pictureLoader.loadAsync(`${DIR}${code}_${name}_normal.jpg`);
   const [model, idle, walk, cheer, body, face, hair, bodyDepth, faceDepth] = await Promise.all([
     fbx.loadAsync(`${DIR}${folder}.fbx`), ...["m_idle_neutral_01.max.fbx", "m_walk_neutral.max.fbx", "m_cheer_03.max.fbx"].map(motion),
-    texture("body"), texture("head"), index > 0 && index < 4 ? texture("opacity") : null,   // רק לחלק מהדמויות יש שכבת שיער נפרדת
-    texture("body", "normal"), texture("head", "normal")   // קמטים ועומק בבד ובעור
+    pixels(`${code}_body_color`), pixels(`${code}_head_color`), index > 0 && index < 4 ? strands() : null,   // רק לחלק מהדמויות יש שכבת שיער נפרדת
+    depth("body"), depth("head")   // קמטים ועומק בבד ובעור
   ]);
   bodyDepth.anisotropy = faceDepth.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-  const original = body.image.data;
-  const lashes = hair ? { texture: rawTexture(hair.image.data) } : null;
+  const original = body;
+  const lashes = hair ? { texture: rawTexture(hair) } : null;
   await breath();
 
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
@@ -676,14 +687,14 @@ async function makeBase(index) {
     if (folder === "Male_Adult_05" && t.region === PANTS && Math.min(...t.p.map(v => v[1])) > height * 0.475) t.region = WAIST;   // הז'קט יורד מתחת למותן
   }
   const { hair: hairInfo, strandLight, at: onBody, light, mask, cloth } = await prepareAside({ tris, index, long, patterned: PATTERNED.includes(folder), open: folder === "Male_Adult_05",
-    knitted: folder === "Male_Adult_02", height, body: original, face: face.image.data, strands: hair && hair.image.data });
+    knitted: folder === "Male_Adult_02", height, body: original, face, strands: hair });
   if (lashes) {
     lashes.around = strandLight;
     lashes.messy = folder === "Male_Adult_02";           // אצלו הקווצות הנפרדות נראו כמו פסים, בלעדיהן השיער חלק
   }
   const at = rawTexture(onBody, THREE.RGBAIntegerFormat, THREE.ShortType);
   at.internalFormat = "RGBA16I"; at.minFilter = at.magFilter = THREE.NearestFilter;
-  const skin = { body: rawTexture(cloth || original), mask: rawTexture(mask), at, head: rawTexture(face.image.data), hair: rawTexture(hairInfo, THREE.RGFormat) };
+  const skin = { body: rawTexture(cloth || original), mask: rawTexture(mask), at, head: rawTexture(face), hair: rawTexture(hairInfo, THREE.RGFormat) };
   await breath();
   return { index, model, tris, skin, lashes, light, bodyDepth, faceDepth, motions: { idle, walk, cheer } };
 }

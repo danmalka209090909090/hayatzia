@@ -207,7 +207,7 @@ function item(id, name, labelText, mesh, x, y, z, height, extra) {
 
 /* ---------- תאורה: מעט מנורות חמות, והרבה חושך ביניהן ---------- */
 scene.add(new THREE.HemisphereLight(0xffcfa0, 0x20130c, 0.1));
-const key = new THREE.SpotLight(0xffb872, 38, 13, 1.12, 0.9, 2); key.position.set(0.35, 3.9, 0.7); key.target.position.set(0.1, 0, -0.7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 5; key.shadow.camera.near = 1.2; scene.add(key, key.target);
+const key = new THREE.SpotLight(0xffb872, 38, 13, 1.12, 0.9, 2); key.position.set(0.35, 3.9, 0.7); key.target.position.set(0.1, 0, -0.7); key.castShadow = true; key.shadow.mapSize.set(DEVICE.shadow, DEVICE.shadow); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 5; key.shadow.camera.near = 1.2; scene.add(key, key.target);
 const LAMPS = [[-1.5, -2.7, 0], [0.7, -2.7, 0], [2.9, -2.7, 0], [-3.75, 2.2, 15], [3.35, 2.5, 7], [2.6, -1.35, 0], [-4.3, -0.5, 0]];
 model("hanging_industrial_lamp", LAMPS.map(([x, z], i) => [x, ROOM.h + 0.02, z, i * 1.7, 0.72, 0.78]), (o, m) => { o.castShadow = false; if (/glass/.test(m.name)) { m.opacity = 0.9; m.color.set(0xffd9a0); m.emissive.set(0xffb765); m.emissiveIntensity = 1.3; m.emissiveMap = null; } else { m.color.set(0x8d867a); } });
 for (const [x, z, power] of LAMPS) { shine(x, ROOM.h - 0.93, z, 1.15, 0xffffff, 0.55); if (power) { const l = new THREE.SpotLight(0xffb469, power, 6, 1.15, 0.85, 2); l.position.set(x, ROOM.h - 0.95, z); l.target.position.set(x, 0, z); scene.add(l, l.target); } }

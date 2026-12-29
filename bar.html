@@ -2,7 +2,10 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a0e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="היציע">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon/icon-192.png"><link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
+<script src="device.js"></script>
 <title>היציע — המפגש בבר</title>
 <link rel="stylesheet" href="play.css">
 </head>
@@ -27,10 +30,10 @@
 <iframe id="table" title="שולחן הציור" hidden style="position:fixed; inset:0; width:100%; height:100%; border:0; z-index:4; background:#17151a"></iframe>
 <div id="phone" hidden><div id="phoneBody"><iframe id="phoneIn" title="הטלפון שלך"></iframe><button type="button" id="phoneOff">לשים בכיס</button></div></div>
 <div id="black"><div id="blackTitle"></div><div id="blackSub"></div></div>
-<div id="cover"><div>
+<div id="cover"><div data-install>
   <h1 id="coverTitle">המפגש בבר</h1>
   <p id="coverText">ערב לפני המשחק. כל הארגון בפנים.</p>
-  <p class="help" id="coverHelp">הולכים עם החיצים או WASD, או בלחיצה על המקום שרוצים להגיע אליו.<br>גוררים כדי להסתכל מסביב. כדי לדבר עם מישהו, פשוט לוחצים עליו.</p>
+  <p class="help" id="coverHelp" data-touch="הולכים עם הג'ויסטיק בצד, או בלחיצה על המקום שרוצים להגיע אליו.<br>גוררים אצבע כדי להסתכל מסביב. כדי לדבר עם מישהו, פשוט לוחצים עליו.">הולכים עם החיצים או WASD, או בלחיצה על המקום שרוצים להגיע אליו.<br>גוררים כדי להסתכל מסביב. כדי לדבר עם מישהו, פשוט לוחצים עליו.</p>
   <button type="button" class="main" id="enter" disabled>טוען…</button>
   <p><a id="again" href="clothes.html" style="color:#b8afbd">חזרה לבגדים</a> · <a href="songs.html" style="color:#b8afbd">השירים של היציע</a> · <a href="tifo.html" style="color:#b8afbd">שולחן הציור</a></p>
 </div></div>
@@ -296,6 +299,7 @@ addEventListener("keyup", e => keys.delete(MOVE[e.code])); addEventListener("blu
 $("line").onclick = () => advance?.();
 $("ring").onpointerdown = () => strike?.();
 $("prompt").onclick = () => interact(near);
+addEventListener("pointercancel", () => { drag = null; });
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(UP, 0);
 stage.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, far: 0 }; });
 addEventListener("pointermove", e => {
@@ -325,8 +329,8 @@ addEventListener("pointerup", e => {
 function swing(to, k) { const t = to - camYaw; camYaw += Math.atan2(Math.sin(t), Math.cos(t)) * Math.min(1, k); }
 function walk(dt) {
   const can = mode === "walk" || mode === "choose";
-  if (can && keys.size) {
-    const f = (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0), s = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0);
+  if (can && (keys.size || PAD.on)) {
+    const f = PAD.on ? PAD.f : (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0), s = PAD.on ? PAD.s : (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0);
     if (f || s) {
       me.path = []; pending = null; me.moving = true;
       if (!drag) peek = false; let a;                     // המסך תמיד מאחורי הגב, בלי עכבר
@@ -382,7 +386,7 @@ function frame(dt) {
     for (const a of cast()) label(a, !STORY && a.id === "stranger" && !flags.drum ? "" : a.name, 2.02, goalTarget === a);
     for (const i of Object.values(ITEMS)) label(i, usable(i) ? i.name : "", i.height, usable(i) && (goalTarget === i || !!i.role));
   }
-  liveRoom(dt);
+  liveRoom(dt); PAD.show(ready && (mode === "walk" || mode === "choose"));
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(() => { const dt = clock.getDelta(); if (ready) pace(dt); frame(Math.min(0.05, dt)); });
