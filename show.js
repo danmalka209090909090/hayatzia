@@ -49,7 +49,7 @@ const SHOW = (() => {
   }
   function goal(again) { if ((used && !again) || TALE.caught || !plan.spots.goal.length) return false; used = true; light("goal", 22); return true; }
   /* המצלמה על כר הדשא, רחוק מספיק כדי לראות את הכול */
-  function angle_(from, to, drift) { const w = rect ? rect.w : 44, far = Math.max(w * 0.6 / Math.min(1.75, camera.aspect) * 2.05, 18), mid = rect ? point(rect.h * 0.46, NO).clone() : new THREE.Vector3(-LX - 14, 5, 0), s = Math.sin(drift * 0.13) * w * 0.09; from.set(mid.x + far, mid.y + far * 0.2 + 1, s); to.set(mid.x, mid.y - 1.2, s * 0.15); return 46; }
+  function angle_(from, to, drift) { const w = Math.max(rect ? rect.w : 44, up || !plan.spots.open.length ? 0 : 54), far = Math.max(w * 0.6 / Math.min(1.75, camera.aspect) * 2.05, 18), mid = rect ? point(rect.h * 0.46, NO).clone() : new THREE.Vector3(-LX - 14, 5, 0), s = Math.sin(drift * 0.13) * w * 0.09; from.set(mid.x + far, mid.y + far * 0.2 + 1, s); to.set(mid.x, mid.y - 1.2, s * 0.15); return 46; }
   return { plan, cards: plan.kind === "cards", build, live, open, goal, angle: angle_, get up() { return up; }, get rect() { return rect; } };
 })();
 async function rehearse() {                              // חזרה: רק המופע, בלי משחק ובלי לשמור כלום
