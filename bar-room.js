@@ -206,13 +206,13 @@ function item(id, name, labelText, mesh, x, y, z, height, extra) {
 }
 
 /* ---------- תאורה: מעט מנורות חמות, והרבה חושך ביניהן ---------- */
-scene.add(new THREE.HemisphereLight(0xffcfa0, 0x20130c, 0.1));
-const key = new THREE.SpotLight(0xffb872, 38, 13, 1.12, 0.9, 2); key.position.set(0.35, 3.9, 0.7); key.target.position.set(0.1, 0, -0.7); key.castShadow = true; key.shadow.mapSize.set(DEVICE.shadow, DEVICE.shadow); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 5; key.shadow.camera.near = 1.2; scene.add(key, key.target);
+scene.add(new THREE.HemisphereLight(0xffc48c, 0x1a0f0a, 0.05));
+const key = new THREE.SpotLight(0xffb06a, 17, 13, 1.12, 0.9, 2); key.position.set(0.35, 3.9, 0.7); key.target.position.set(0.1, 0, -0.7); key.castShadow = true; key.shadow.mapSize.set(DEVICE.shadow, DEVICE.shadow); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 5; key.shadow.camera.near = 1.2; scene.add(key, key.target);
 const LAMPS = [[-1.5, -2.7, 0], [0.7, -2.7, 0], [2.9, -2.7, 0], [-3.75, 2.2, 15], [3.35, 2.5, 7], [2.6, -1.35, 0], [-4.3, -0.5, 0]];
 model("hanging_industrial_lamp", LAMPS.map(([x, z], i) => [x, ROOM.h + 0.02, z, i * 1.7, 0.72, 0.78]), (o, m) => { o.castShadow = false; if (/glass/.test(m.name)) { m.opacity = 0.9; m.color.set(0xffd9a0); m.emissive.set(0xffb765); m.emissiveIntensity = 1.3; m.emissiveMap = null; } else { m.color.set(0x8d867a); } });
 for (const [x, z, power] of LAMPS) { shine(x, ROOM.h - 0.93, z, 1.15, 0xffffff, 0.55); if (power) { const l = new THREE.SpotLight(0xffb469, power, 6, 1.15, 0.85, 2); l.position.set(x, ROOM.h - 0.95, z); l.target.position.set(x, 0, z); scene.add(l, l.target); } }
-const shelfLight = new THREE.PointLight(0xff9a4c, 9, 5, 2); shelfLight.position.set(0.7, 1.95, -3.5); scene.add(shelfLight);
-const neonLight = new THREE.PointLight(main, 9, 5, 2); neonLight.position.set(-4.3, 2.2, -3.8); scene.add(neonLight);
+const shelfLight = new THREE.PointLight(0xff9a4c, 8, 5.5, 2); shelfLight.position.set(0.7, 1.95, -3.5); scene.add(shelfLight);
+const neonLight = new THREE.PointLight(main, 15, 6, 2); neonLight.position.set(-4.3, 2.2, -3.8); scene.add(neonLight);
 const WALL_LAMPS = [[-2.95, 1.85, ROOM.d / 2 - 0.02, Math.PI], [0.95, 1.6, ROOM.d / 2 - 0.02, Math.PI], [4.6, 1.6, ROOM.d / 2 - 0.02, Math.PI], [ROOM.w / 2 - 0.02, 1.7, -2.6, -Math.PI / 2], [-ROOM.w / 2 + 0.02, 1.7, -2.6, Math.PI / 2]];
 model("industrial_wall_lamp", WALL_LAMPS.map(p => [...p, 0.62]), (o, m) => { o.castShadow = false; if (/glass/.test(m.name)) { m.color.set(0xffd2a0); m.opacity = 0.95; m.emissive.set(0xffab5c); m.emissiveIntensity = 1.3; m.emissiveMap = null; } });
 for (const [x, y, z] of WALL_LAMPS) shine(x * 0.985, y, z * 0.98, 1.5, 0xffffff, 0.42);
@@ -223,7 +223,7 @@ let tvTime = 0, flicker = 0, odd = 0;
 function liveRoom(dt) {
   if (odd++ % (DEVICE.light ? 4 : 2) === 1) renderer.shadowMap.needsUpdate = true;  // הצללים מתעדכנים בכל תמונה שנייה, לא רואים הבדל
   tvTime += dt; tvClock += dt; if (tvTime > 0.1 && pitch.complete) { tvTime = 0; television(); }
-  flicker -= dt; if (flicker < -9) flicker = 0.25; const on = flicker > 0 && Math.random() < 0.5 ? 0.35 : 1; neon.material.opacity = on; neonLight.intensity = 9 * on;
+  flicker -= dt; if (flicker < -9) flicker = 0.25; const on = flicker > 0 && Math.random() < 0.5 ? 0.35 : 1; neon.material.opacity = on; neonLight.intensity = 15 * on;
   DRUM.hit = Math.max(0, DRUM.hit - dt * 5); drumSkin.position.z = 0.212 - Math.sin(DRUM.hit * 9) * 0.012 * DRUM.hit; drumBox.scale.setScalar(1 + DRUM.hit * 0.025);
 }
 

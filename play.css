@@ -60,3 +60,20 @@ button:hover, button:focus-visible { border-color:#fff; outline:none; }
 .touch #prompt { bottom:calc(72px + var(--sb)); left:auto; right:calc(16px + var(--sr)); transform:none; min-height:54px; max-width:48vw; background:#f4efe8; color:#111; border-color:#f4efe8; }
 @media (max-width:640px) { .touch #meters { width:112px; font-size:11.5px; padding:7px 9px; } .touch #meters .bar { height:5px; margin:2px 0 5px; } .touch #goal { padding:8px 11px; font-size:14.5px; max-width:calc(100vw - 160px); } #line { font-size:17px; min-height:74px; } }
 @media (max-height:500px) { #line { font-size:16px; min-height:0; padding:9px 14px; } #talk { bottom:calc(10px + var(--sb)); } #answers button { padding:7px 12px; } #cover h1 { font-size:30px; } #cover p { font-size:15px; margin:6px auto; max-width:640px; } .touch #meters { width:118px; font-size:11.5px; padding:6px 9px; } .touch #meters .bar { height:4px; margin:2px 0 4px; } .touch #pad { bottom:calc(58px + var(--sb)); width:116px; height:116px; } #goal { padding:7px 11px; font-size:14px; } #chant { top:12vh; font-size:32px; } #note { top:12vh; } #ring { width:96px; height:96px; } }
+
+/* ---------- כמו בסרט (life.js, כרגע בבר) ---------- */
+#hurry { display:block; height:3px; width:min(260px, 60vw); margin:9px auto 0; background:var(--glow); border-radius:2px; transform-origin:center; animation:hurry linear forwards; }
+@keyframes hurry { to { transform:scaleX(0); } }
+.film #line { background:none; text-align:center; min-height:0; padding:4px 10px; font-size:clamp(18px, 2.1vw, 25px); font-weight:600; line-height:1.38; text-shadow:0 0 3px #000, 0 1px 3px #000, 0 2px 12px #000; text-wrap:balance; }
+.film #line b { font-size:13px; font-weight:600; opacity:.85; margin-bottom:1px; }
+.film #talk { width:min(860px, calc(100vw - 24px)); bottom:calc(max(3.4vh, 14px) + var(--sb)); }
+.film #answers { justify-content:center; } .film #answers:empty { margin:0; }
+.film #answers button { flex:0 1 auto; background:rgba(8,7,10,.62); border:1px solid rgba(255,255,255,.3); border-radius:6px; padding:11px 22px; font-size:17px; }
+.film #answers button:hover, .film #answers button:focus-visible { background:#f4efe8; color:#111; border-color:#f4efe8; }
+.film::before, .film::after { content:""; position:fixed; left:0; right:0; height:0; background:#000; transition:height .5s; pointer-events:none; }
+.film::before, .film::after { z-index:1; } .film::before { top:0; } .film::after { bottom:0; }
+.film.talking::before, .film.talking::after { height:7.5vh; } .film.talking #talk { z-index:2; }
+.film #meters, .film #goal { opacity:0; transition:opacity .6s; pointer-events:none; }
+.film.show-meters:not(.talking) #meters, .film.show-goal:not(.talking) #goal { opacity:1; }
+.film.talking #sound, .film.talking #phoneBtn { opacity:0; pointer-events:none; }
+@media (max-aspect-ratio:1/1) { .film #answers button { flex:1 1 100%; } .film.talking::before { height:0; } .film.talking::after { height:0; } }

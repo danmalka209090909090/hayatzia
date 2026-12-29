@@ -55,7 +55,7 @@
 <script src="songs.js"></script>
 <script src="sing.js"></script>
 <script src="sites.js"></script>
-<script>document.write((SITE_ID === "store" ? ["tifo-art.js", "tifo.js"] : SITE.event ? ["crowd.js", "gate.js"] : []).concat(SITE_ID === "bar" ? "bar-room.js" : "places.js").map(f => `<script src="${f}"><\/script>`).join(""));   // רק המקום של הערב נטען</script>
+<script>document.write((SITE_ID === "store" ? ["tifo-art.js", "tifo.js"] : SITE.event ? ["crowd.js", "gate.js"] : []).concat(SITE_ID === "bar" ? ["bar-room.js", "life.js"] : "places.js").map(f => `<script src="${f}"><\/script>`).join(""));   // רק המקום של הערב נטען</script>
 <script src="story.js"></script>
 <script>
 "use strict";
@@ -120,9 +120,9 @@ function goal(text, target) { $("goalText").textContent = text; goalTarget = tar
 
 async function talk(actor, script) {
   mode = "talk"; me.path = []; me.moving = false; keys.clear();
-  actor.wasYaw = actor.yaw; actor.lookAt(me.x, me.z); me.lookAt(actor.x, actor.z); actor.face = me; me.face = actor; focus = actor;
+  actor.wasYaw = actor.yaw; actor.lookAt(me.x, me.z); me.lookAt(actor.x, actor.z); actor.face = me; me.face = actor; focus = actor; if (typeof Life !== "undefined") Life.begin(actor);
   await script(actor);
-  $("talk").hidden = true; actor.face = me.face = null; focus = null;
+  $("talk").hidden = true; actor.face = me.face = null; focus = null; if (typeof Life !== "undefined") { Life.end(); if (!peek) camYaw = me.yaw; const c = Math.cos(camPitch); eye.set(me.x - Math.sin(camYaw) * 2.5 * c, 1.55 + Math.sin(camPitch) * 2.5, me.z - Math.cos(camYaw) * 2.5 * c); inside(eye); aim.set(me.x, 1.5, me.z); }
   if (!actor.path.length) actor.yaw = actor.wasYaw;
   if (mode === "talk") mode = "walk";
 }
@@ -167,7 +167,7 @@ const SCRIPTS = {
     if (!flags.drum) return say(a, "…");
     await say(a, "אחי, אתה מהם, נכון? שמעתי שמחר אתם באים בגדול.");
     await say(a, "איפה נפגשים לפני הצעדה? באיזו שעה? אני רוצה להצטרף.");
-    const c = await ask(["ומי אתה בכלל?", `חמש, ליד ${gateOf(team)}.`]);
+    const c = await ask(["ומי אתה בכלל?", `חמש, ליד ${gateOf(team)}.`], false, 0);
     flags.stranger = true;
     if (c === 0) { add("loyalty", 20); add("respect", 5); await say(a, "סתם, אוהד. לא חשוב. תשכח ששאלתי."); }
     else { flags.leaked = true; add("heat", 25); add("loyalty", -10); await say(a, `חמש. ${gateOf(team)}. תודה, אחי. עזרת לי מאוד.`); }
@@ -360,6 +360,7 @@ const inside = v => { v.x = Math.max(-ROOM.w / 2 + 0.25, Math.min(ROOM.w / 2 - 0
 let drift = 0;
 function film(dt) {
   drift += dt; let soft = 7;
+  if (typeof Life !== "undefined" && me && Life.film(dt, eye, aim)) return;
   if (mode === "cover" && !me?.root.visible) return;
   if (mode === "cover") { const a = 0.2 + Math.sin(drift * 0.12) * 0.3; const near_ = SITE.small ? 0.5 : 1; wantEye.set(Math.sin(a) * 5.1 * near_, 1.85, Math.cos(a) * 4.1 * near_); wantAim.set(-0.6, 1.25, -1.2); soft = 1.2; }
   else if (shot) { wantEye.set(...shot.from); wantAim.set(...shot.to); wantEye.x += Math.sin(drift * 0.7) * 0.03; wantEye.y += Math.sin(drift * 0.9) * 0.015; soft = 2.8; }
@@ -383,12 +384,12 @@ function frame(dt) {
   if (ready) {
     walk(dt); for (const a of [me, ...cast()]) if (!a.gone) a.update(dt);
     nearest(); film(dt);
-    for (const a of cast()) if (!a.gone) a.root.visible = mode !== "walk" && mode !== "choose" || Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 0.85;   // לא מסתיר את המצלמה
+    for (const a of cast()) if (!a.gone) a.root.visible = (mode !== "walk" && mode !== "choose" || Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 0.85) && !(typeof Life !== "undefined" && Life.blocked(a));   // לא מסתיר את המצלמה
     for (const a of cast()) label(a, !STORY && a.id === "stranger" && !flags.drum ? "" : a.name, 2.02, goalTarget === a);
     for (const i of Object.values(ITEMS)) label(i, usable(i) ? i.name : "", i.height, usable(i) && (goalTarget === i || !!i.role));
   }
   if (!ready) return; liveRoom(dt); PAD.show(ready && (mode === "walk" || mode === "choose"));
-  renderer.render(scene, camera);
+  if (typeof Life !== "undefined") { Life.tick(dt); Life.render(); } else renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(() => { const dt = clock.getDelta(); if (ready) pace(dt); frame(Math.min(0.05, dt)); });
 
@@ -397,12 +398,12 @@ $("phoneBtn").onclick = () => Story.phone(true); $("phoneOff").onclick = () => S
 if (STORY) { Story.setup(); [$("coverTitle").textContent, $("coverText").textContent] = Story.title(); $("again").textContent = "להחליף בגדים"; }
 (async () => {
   try {
-    await Promise.all([loadPeople(), roomReady]); await lightFromRoom(); if (SITE.event) await gateCrowd(); if (SITE.small || SITE.event) Story.locked(); await warmUp(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); await breath();
+    await Promise.all([loadPeople(), roomReady]); await lightFromRoom(); if (SITE.event) await gateCrowd(); if (SITE.small || SITE.event) Story.locked(); if (typeof Life !== "undefined") await Life.setup(); await warmUp(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); await breath();
     ready = true; settle = 60; $("enter").disabled = false; $("enter").textContent = "נכנסים"; $("enter").focus();
     $("enter").onclick = () => {
       if (STORY) { startSound(barSounds); THEIRS.forEach(Sing.prepare); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = $("phoneBtn").hidden = false; $("phoneBtn").hidden = !!SITE.small; showStats(); mode = "walk"; $("enter").blur(); Story.run().catch(e => console.error(e)); return; }
       startSound(barSounds); THEIRS.forEach(Sing.prepare); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = false; showStats();
-      mode = "walk"; camYaw = Math.PI - 0.5; goal("ניר מחכה לך ליד הכניסה. דבר איתו", people.nir); $("enter").blur();
+      mode = "walk"; camYaw = Math.PI - 0.5; goal("ניר מחכה לך ליד הכניסה. דבר איתו", people.nir); $("enter").blur(); if (typeof Life !== "undefined") setTimeout(() => { if (mode === "walk" && !flags.met) Story.come(people.nir, SCRIPTS.nir, "ניר ראה אותך, והוא בא"); }, 1500);
     };
   } catch (e) { console.error(e); $("enter").textContent = "המקום לא נטען. צריך חיבור לאינטרנט, ולפתוח דרך האפליקציה"; }
 })();

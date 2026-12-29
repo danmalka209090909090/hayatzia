@@ -32,7 +32,7 @@ function context() { const m = Season.next(), last = lastGame(); c = { m, last, 
 /* ---------- כלים לסצנות ---------- */
 const P = id => people[id], here = id => P(id) && !P(id).gone;
 const says = (id, ...lines) => (VOICE.warm(P(id), lines), lines.reduce((p, t) => p.then(() => say(P(id), t)), Promise.resolve()));
-const choose = (...options) => ask(options);
+const choose = (...options) => ask(options), quick = (silent, ...options) => ask(options, false, silent);   // quick: רגע חם, גם שתיקה היא תשובה
 const message = (who, text) => { st.msgs.unshift({ who, text }); st.msgs.length = Math.min(30, st.msgs.length); st.unread = (st.unread || 0) + 1; badge(); };
 let noteT = 0;
 function remember(text) { $("note").textContent = text; $("note").classList.add("on"); clearTimeout(noteT); noteT = setTimeout(() => $("note").classList.remove("on"), 4200); }
@@ -44,9 +44,9 @@ async function black(title, sub, change) {
 /* ככל שכבר מעריכים אותך, קשה יותר לעלות עוד */
 function add(k, n) { globalThis.add(k, k !== "heat" && n > 0 ? Math.max(1, Math.round(n * (1.1 - stats[k] / 90))) : n); }
 /* איפה אנשים עומדים. כל ערב בסידור אחר */
-const BAR_SPOTS = [[-3, 3.05, 2.6], [-4.9, 0.35, 0.9], [4.3, 0.95, -2.2], [3, 3, 2.9], [3.75, 2.35, -1.5], [0.2, -2.05, 0], [-1.7, 0.4, 0.6], [1.5, 0.7, -0.8], [-0.2, 2.6, 2.8], [-2.6, -0.9, 1.2]], spots_ = () => SITE.spots || BAR_SPOTS;
+const BAR_SPOTS = [[-3, 3.05, 2.6], [-4.9, 0.35, 0.9], [4.3, 0.95, -2.2], [3, 3, 2.9], [3.75, 2.35, -1.5], [0.2, -2.05, 0], [-1.7, 0.4, 0.6], [1.5, 0.7, -0.8], [-0.2, 2.6, 2.8], [-2.6, -0.9, 1.2], ...(typeof Life !== "undefined" ? Life.SPOTS : [])], spots_ = () => SITE.spots || BAR_SPOTS;
 function away_(id, i = 0) { const a = P(id); a.gone = true; a.path = []; a.root.visible = false; a.root.position.set(60 + i * 2, 0, 60); }
-function put_(id, x, z, yaw) { const a = P(id); a.gone = false; a.path = []; a.face = null; a.watch = true; a.moving = false; a.root.visible = true; a.root.position.set(x, 0, z); a.yaw = a.wasYaw = yaw; a.root.rotation.y = yaw; if (a.act === "cheer") a.play("idle"); }
+function put_(id, x, z, yaw, seat) { const a = P(id); if (typeof Life !== "undefined") Life.sit(a, !!seat); a.gone = false; a.path = []; a.face = null; a.watch = true; a.moving = false; a.root.visible = true; a.root.position.set(x, 0, z); a.yaw = a.wasYaw = yaw; a.root.rotation.y = yaw; if (a.act === "cheer") a.play("idle"); }
 const missing = id => (F.away?.[id] || 0) > st.turn || (id === "moti" && SITE_ID !== "bar" && !st.where?.moti);   // מוטי לא תמיד עוזב את הבר
 function arrange(ids) {
   ids = [...ids, ...regulars()];
@@ -57,12 +57,15 @@ const ALL_ = ["sasson", "nir", "avi", "omer", "moti", "dudu", "roi"];
 
 /* מחכים שהשחקן ידבר עם מישהו. comes: האיש ניגש אליו לבד */
 let waiting = null;
+async function come(a) {                               // ניגש אליך, ומוכן לדבר
+  for (let i = 0; i < 4 && mode === "walk" && Math.hypot(a.x - me.x, a.z - me.z) > 1.6; i++) { const d = Math.atan2(a.x - me.x, a.z - me.z), spot = [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, 3.1].map(o => [me.x + Math.sin(d + o) * 1.15, me.z + Math.cos(d + o) * 1.15]).find(p => free(...p)); if (!spot) break; await Promise.race([a.goTo(...spot), wait(7000)]); }
+  if (mode === "walk" && Math.hypot(a.x - me.x, a.z - me.z) < 2.6) { a.path = []; return true; } return false;
+}
 async function beat(id, script, text, comes) {
-  await free_(); const a = P(id);
+  await free_(); const a = P(id); if (typeof Life !== "undefined" && id !== "moti" && Math.random() < 0.7) comes = true;   // בבר רוב האנשים באים אליך
   if (comes) {
     goal(text || `${a.name} בא אליך`, a);
-    for (let i = 0; i < 4 && mode === "walk" && Math.hypot(a.x - me.x, a.z - me.z) > 1.6; i++) { const d = Math.atan2(a.x - me.x, a.z - me.z), spot = [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, 3.1].map(o => [me.x + Math.sin(d + o) * 1.15, me.z + Math.cos(d + o) * 1.15]).find(p => free(...p)); if (!spot) break; await Promise.race([a.goTo(...spot), wait(7000)]); }
-    if (mode === "walk" && Math.hypot(a.x - me.x, a.z - me.z) < 2.6) { a.path = []; await talk(a, script); save(); goal(SITE.event ? "יש עוד זמן עד השריקה. אפשר להסתובב" : "הערב עוד ארוך. אפשר לדבר עם מי שרוצים"); return; }
+    if (await come(a)) { await talk(a, script); save(); goal(SITE.event ? "יש עוד זמן עד השריקה. אפשר להסתובב" : "הערב עוד ארוך. אפשר לדבר עם מי שרוצים"); return; }
   }
   goal(text || `${a.name} מחכה לך`, a); await new Promise(done => { waiting = { id, script, done }; }); save(); goal(SITE.event ? "יש עוד זמן עד השריקה. אפשר להסתובב" : "הערב עוד ארוך. אפשר לדבר עם מי שרוצים");
 }
@@ -224,7 +227,7 @@ avi: [
   } },
   { who: "avi", text: "אבי יושב בצד. הוא לא נראה טוב", run: async () => {
     await says("avi", "לא, לא, הכול טוב. סתם שיעול.", "טוב. לא סתם. הרופא אומר בלי יציע השנה. מדרגות, קור, צעקות.", "תעשה לי טובה. אל תספר להם. אני לא רוצה שיסתכלו עליי ככה.");
-    if (await choose("זה נשאר בינינו.", "אבי, הם חייבים לדעת.") === 0) { F.aviSecret = true; add("loyalty", 3); await says("avi", "אתה הבן של אבא שלך."); }
+    if (await quick(0, "זה נשאר בינינו.", "אבי, הם חייבים לדעת.") === 0) { F.aviSecret = true; add("loyalty", 3); await says("avi", "אתה הבן של אבא שלך."); }
     else { F.aviSecret = false; add("respect", 3); await says("avi", "אתה עקשן. גם הוא היה.", "טוב. תגיד לששון. רק לו."); }
     F.away.avi = st.turn + 5; remember("אבי לא יבוא בתקופה הקרובה"); message("אבי", "תשירו חזק. אני שומע מהחלון.");
   } },
@@ -244,7 +247,7 @@ avi: [
   } },
   { who: "avi", when: () => !missing("avi"), text: "לאבי יש משהו בשבילך", run: async () => {
     await says("avi", "תן יד. לא, פתוחה.", "זה הצעיף של אבא שלך. האמיתי. הוא נתן לי אותו במשחק האחרון שלו ואמר: תן לו כשהוא יעמוד מולם.", "אז הנה. אתה עומד מולם.");
-    await choose("אני לא יודע מה להגיד.", "הוא יהיה איתי בכל משחק."); add("loyalty", 10); add("respect", 5); await says("avi", "אל תגיד כלום. תרים אותו מחר, שיראה."); F.scarf = true; F.match = "הצעיף של אבא באוויר. אבי מוריד את המשקפיים."; remember("קיבלת את הצעיף של אבא");
+    await quick(0, "אני לא יודע מה להגיד.", "הוא יהיה איתי בכל משחק."); add("loyalty", 10); add("respect", 5); await says("avi", "אל תגיד כלום. תרים אותו מחר, שיראה."); F.scarf = true; F.match = "הצעיף של אבא באוויר. אבי מוריד את המשקפיים."; remember("קיבלת את הצעיף של אבא");
   } }
 ],
 leak: [
@@ -252,13 +255,13 @@ leak: [
     await says("omer", "בוא לפה. בלי שישמעו.", "אתמול בדקו את המחסן שלנו. ידעו בדיוק איזה דלת. רק אנחנו יודעים איזה דלת.");
     if (hero?.bar?.leaked) await says("omer", "ואל תגיד לי שזה מהזר ההוא מהבר. זה היה מזמן, והמחסן חדש.");
     await says("omer", "מישהו מפה מדבר.");
-    if (await choose("נבדוק בשקט. אני ואתה.", "אני שואל את כולם, עכשיו.") === 0) { F.leak = "quiet"; add("respect", 4); await says("omer", "טוב. אני אפתח עיניים. אתה תפתח אוזניים."); }
+    if (await quick(0, "נבדוק בשקט. אני ואתה.", "אני שואל את כולם, עכשיו.") === 0) { F.leak = "quiet"; add("respect", 4); await says("omer", "טוב. אני אפתח עיניים. אתה תפתח אוזניים."); }
     else { F.leak = "loud"; add("loyalty", -5); add("respect", 2); await says("omer", "אתה תשאל, וכולם יסתכלו אחד על השני. ככה מתפרקים. אבל אתה המנהל."); message("דודו", "אז עכשיו כולנו חשודים? נחמד."); }
     add("heat", 8);
   } },
   { who: "stranger", with: ["stranger"], when: () => SITE_ID === "bar", text: "הזר חזר. הוא יושב בקצה הבר", run: async () => {
     await says("stranger", "אתה זוכר אותי.", "אני לא מחפש אתכם. אני מחפש מישהו אחד, ואני רוצה שהוא יגיע הביתה בשלום.");
-    if (await choose("מי אתה? תגיד עכשיו או שתצא.", "שב. תדבר.") === 0) { add("respect", 4); await says("stranger", "אם אגיד לך, אני הורס לו את החיים פה. תשאל את רועי. בעדינות."); }
+    if (await quick(1, "מי אתה? תגיד עכשיו או שתצא.", "שב. תדבר.") === 0) { add("respect", 4); await says("stranger", "אם אגיד לך, אני הורס לו את החיים פה. תשאל את רועי. בעדינות."); }
     else { add("loyalty", 3); await says("stranger", "אני שוטר. לא בתפקיד. יש לי אח קטן, והוא עומד אצלכם ביציע.", "קוראים לו רועי."); F.knows = true; }
     remember("הזר מכיר את רועי");
   }, after: () => { P("stranger").goTo(-4.2, 4).then(() => away_("stranger", 4)); } },
@@ -281,7 +284,7 @@ leak: [
 nir: [
   { who: "nir", text: "ניר ליד הקופה, והוא חיוור", run: async () => {
     await says("nir", "אני צריך להגיד לך משהו לפני שמישהו אחר יגיד.", "הכסף של ההסעה. שמונה מאות שקל. הוא לא בקופסה.");
-    if (await choose("ניר. תסתכל עליי. איפה הכסף?", "אני אשלים. אל תגיד לאף אחד.") === 0) { F.nir = "asked"; add("respect", 4); await says("nir", "אני… תן לי שבוע. בבקשה. אני אסביר."); }
+    if (await quick(0, "ניר. תסתכל עליי. איפה הכסף?", "אני אשלים. אל תגיד לאף אחד.") === 0) { F.nir = "asked"; add("respect", 4); await says("nir", "אני… תן לי שבוע. בבקשה. אני אסביר."); }
     else { F.nir = "covered"; add("loyalty", 5); await says("nir", "לא שאלת אפילו. למה לא שאלת?"); }
   } },
   { who: "nir", text: "ניר רוצה להסביר", run: async () => {
@@ -784,5 +787,5 @@ async function run() {
     await free_(); goal(`כשאתה מוכן, ${SITE.leave}`, ITEMS.door); await new Promise(done => { leave = done; });
   }
 }
-return { locked, setup, run, title, onTalk, door, phone, get open() { return !!leave; }, get state() { return st; }, ARCS, WEEKS, TWISTS, DUE, IDEA, hearing, streets, prices };
+return { come: async (a, script, text) => { goal(text, a); if (await come(a)) await talk(a, script); }, locked, setup, run, title, onTalk, door, phone, get open() { return !!leave; }, get state() { return st; }, ARCS, WEEKS, TWISTS, DUE, IDEA, hearing, streets, prices };
 })();
