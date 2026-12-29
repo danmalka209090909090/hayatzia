@@ -182,7 +182,14 @@ function pickEvents() {
   if (hero?.bar?.leaked && past.count === 0 && !list.includes("police")) list[1] = "police";       // מה שסיפרת לזר בבר חוזר אליך
   return mix(list);
 }
-const asked = new URLSearchParams(location.search).get("events"), PLAN = asked ? asked.split(",").filter(id => EVENTS[id]) : pickEvents();
+const asked = new URLSearchParams(location.search).get("events"), PLAN = asked ? asked.split(",").filter(id => EVENTS[id] || id === "clash" || id === "snatch") : pickEvents();
+/* עימות בא בהפתעה: בערך פעם בארבע צעדות, יותר לפני דרבי או כשהרחוב חם, ואף פעם לא פעמיים ברצף */
+if (!asked && past.count > 0 && !past.recent.slice(0, 5).includes("clash") && Math.random() < 0.2 + (match === "derby" ? 0.3 : BIG ? 0.12 : 0) + stats.heat / 400 + (hero?.clash?.next === "revenge" ? 0.25 : 0)) PLAN.splice(1 + Math.floor(Math.random() * Math.max(1, PLAN.length - 2)), 1, "clash");
+if (!asked && past.count > 0 && !past.recent.slice(0, 3).includes("snatch") && Math.random() < 0.28 + stats.heat / 300) PLAN.splice(1 + Math.floor(Math.random() * Math.max(1, PLAN.length - 1)), 1, "snatch");
+if (PLAN.includes("clash") || PLAN.includes("snatch")) document.write('<script src="clash.js"><\/script>');
+</script>
+<script>
+"use strict";
 
 const REST = SONGS.filter(s => !THEIRS.includes(s)), SET = [...mix(THEIRS), ...mix(REST.filter(s => !past.songs.includes(s.name))), ...mix(REST.filter(s => past.songs.includes(s.name)))].slice(0, 4); let song = SET[0], songNo = 0, songStart = 0;
 
@@ -190,7 +197,7 @@ const REST = SONGS.filter(s => !THEIRS.includes(s)), SET = [...mix(THEIRS), ...m
 let holders = [], officers = [], strangers = [];
 const needed = [...new Set(["sasson", "omer", "nir", ...PLAN.flatMap(id => EVENTS[id].cast)])];
 async function loadPeople() {
-  await loadLogo(); const all = [...new Set(others)]; if (!DEVICE.phone) for (const i of [look.character, ...all]) loadBase(i).catch(() => {});
+  await loadLogo(); const all = [...new Set(others)]; if (!DEVICE.phone) for (const i of [look.character, ...all]) loadBase(i).catch(() => {}); if (FIGHT) { const run = await motion("m_run_neutral.move"); for (const i of new Set([...all, pickBase(6, 3, 5)])) (await loadBase(i)).motions.run = run; }
   const fans = DEVICE.fans, total = needed.length + fans + 4; let done = 0; const tick = () => { $("enter").textContent = `כולם מתאספים… ${Math.min(99, Math.round(++done / total * 100))}%`; };
   const mine = await makePerson(look.character, makeLayers(4096, 2048)); outfit(mine, look); me = new Actor("me", NAME, mine, 0.4, front + 6.2, Math.PI); me.speed = PACE; tick();
   for (const id of needed) {
@@ -204,7 +211,7 @@ async function loadPeople() {
   }
   officers = await dressFlock(pickBase(6, 3, 5), { ...plainLook, plain: true, colors: ["#b9c71c", "#1b2436", "#1b2436"], design: "שרוולים", pants: "#161c2b", shoes: "#101010" }, 6, 1024); officers.forEach(p => { p.hidden = true; }); tick();
   for (const [i, colors] of [["#7d8a99"], ["#8a6f5a"]].entries()) { const l = await dressFlock(all[(i + 3) % all.length], { ...plainLook, plain: true, colors, pants: ["#1d2a4a", "#6b6e76"][i], hairColor: ["חום", "אפור"][i] }, 4, 1024); strangers.push(...l); tick(); }
-  gather(); for (const b of Object.values(bases)) for (const t of [...Object.values((await b).skin), (await b).lashes?.texture]) t?.dispose();
+  if (FIGHT) await FIGHT.load(all, PLAN.includes("clash")); gather(); for (const b of Object.values(bases)) for (const t of [...Object.values((await b).skin), (await b).lashes?.texture]) t?.dispose();
 }
 function gather() {                                      // כל אחד מקבל מקום בצעדה
   const crowd = mix(CROWD.filter(p => p.fan)), spots = [];
@@ -239,7 +246,7 @@ function carry(dt) {
   poleMesh.count = n; clothMesh.forEach((m, k) => { m.count = c[k]; m.instanceMatrix.needsUpdate = true; }); poleMesh.instanceMatrix.needsUpdate = true;
   let s = 0, f = 0; for (const p of CROWD) { if (p.hidden || !p.seen) continue; q_.setFromAxisAngle(upAxis, p.yaw); m_.compose(pA.set(p.x, (p.y || 0) + 0.012, p.z), q_, one); feet.setMatrixAt(f++, m_); if (p.scarfed) { handOf(p, 2, pA); pA.y += 0.012; m_.compose(pA, q_, one); scarfMesh.setMatrixAt(s++, m_); } }
   feet.count = f; scarfMesh.count = s; feet.instanceMatrix.needsUpdate = scarfMesh.instanceMatrix.needsUpdate = true;
-  sag += (droop - sag) * Math.min(1, dt * 3); banner.position.set(0, 0.78, front - 0.42); const p = banner.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = flat[i * 3], y = flat[i * 3 + 1], low = (0.51 - y) / 1.02, right = Math.max(0, x / 3.2); p.array[i * 3 + 1] = y - sag * right * right * 0.62 - Math.abs(Math.sin((x + 2.7) / 1.35 * Math.PI)) * 0.045 * (1 - low * 0.5); p.array[i * 3 + 2] = Math.sin(x * 3.1 + wind.value * 3.4) * 0.05 * low + Math.sin(x * 7 - wind.value * 5) * 0.018 * low + low * pace_ * 0.1; } p.needsUpdate = true; if (odd_++ % 3 === 0) banner.geometry.computeVertexNormals();
+  sag += (droop - sag) * Math.min(1, dt * 3); banner.position.set(0, 0.78, front + back_ - 0.42); const p = banner.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = flat[i * 3], y = flat[i * 3 + 1], low = (0.51 - y) / 1.02, right = Math.max(0, x / 3.2); p.array[i * 3 + 1] = y - sag * right * right * 0.62 - Math.abs(Math.sin((x + 2.7) / 1.35 * Math.PI)) * 0.045 * (1 - low * 0.5); p.array[i * 3 + 2] = Math.sin(x * 3.1 + wind.value * 3.4) * 0.05 * low + Math.sin(x * 7 - wind.value * 5) * 0.018 * low + low * pace_ * 0.1; } p.needsUpdate = true; if (odd_++ % 3 === 0) banner.geometry.computeVertexNormals();
   for (const a of [me, ...cast()]) if (a.sticks) for (const [hand, stick] of a.sticks) { hand.getWorldPosition(pA); pB.set(Math.sin(a.root.rotation.y), -0.25, Math.cos(a.root.rotation.y)).normalize(); stick.position.copy(pA).addScaledVector(pB, 0.13); stick.quaternion.setFromUnitVectors(upAxis, pB); }
   if (role === "מגפון") { hornProp.visible = me.root.visible; handBone(me, hornProp.position); hornProp.position.y -= 0.03; hornProp.rotation.set(0, me.root.rotation.y, 0); }
 }
@@ -249,7 +256,8 @@ let odd_ = 0;
 let zero = 0, lastBeat = -1, lastRing = -1, struck = -1, showing = "";
 const beatNow = () => (clockNow() - zero) / BEAT;
 function streetSounds() { for (const [f, v] of [[210, 0.03], [640, 0.014]]) { const s = audio.createBufferSource(), b = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = noise; s.loop = true; b.type = "bandpass"; b.frequency.value = f; g.gain.value = v; s.connect(b).connect(g).connect(master); s.start(); } }
-const singing = () => mode !== "cover" && !finished;
+const FIGHT = typeof CLASH === "undefined" ? null : CLASH;
+const singing = () => mode !== "cover" && !finished && !FIGHT?.hot;
 function music(dt) {
   if (!singing()) return; const b = beatNow(), n = Math.floor(b);
   if (n > lastBeat) {
@@ -285,7 +293,7 @@ async function chat(a, script) {
   const was = going; going = false; mode = "talk"; noticeT = 0; keys.clear(); me.path = []; a.busy = true; a.lookAt(me.x, me.z); me.lookAt(a.x, a.z); a.face = me; me.face = a; focus = a; await script(a);
   $("talk").hidden = true; a.face = me.face = focus = null; a.busy = false; mode = "walk"; going = was; free();
 }
-function interact() { if (meeting_ && Math.hypot(meeting_.thing.x - me.x, meeting_.thing.z - me.z) < 2.1) { meeting_.done(true); return true; } return false; }
+function interact() { if (FIGHT?.hot) return FIGHT.act(); if (meeting_ && Math.hypot(meeting_.thing.x - me.x, meeting_.thing.z - me.z) < 2.1) { meeting_.done(true); return true; } return false; }
 
 /* ---------- שליטה: הולכים לבד עם כולם, והמקלדת רק מתקנת ---------- */
 const keys = new Set(), MOVE = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r" };
@@ -326,18 +334,20 @@ function walk(dt) {
 }
 
 /* ---------- כולם זזים ---------- */
+let back_ = 0;                                           // בעימות כל הצעדה נסוגה כמה מטרים, ומשאירה רחוב פתוח
 function march(dt) {
-  pace_ += ((going ? wish : 0) - pace_) * Math.min(1, dt * 1.8); front -= pace_ * PACE * dt; const b = beatNow(), share = 0.18 + stats.mood / 118, still = pace_ < 0.12, line = Math.floor(Math.max(0, b - songStart) / 8);
+  back_ += ((FIGHT?.wide ? 6.5 : 0) - back_) * Math.min(1, dt * 0.9);
+  pace_ += ((going && !FIGHT?.hot ? wish : 0) - pace_) * Math.min(1, dt * 1.8); front -= pace_ * PACE * dt; const b = beatNow(), share = 0.18 + stats.mood / 118, still = pace_ < 0.12, line = Math.floor(Math.max(0, b - songStart) / 8);
   for (const p of CROWD) {
-    if (p.hidden) continue;
+    if (p.hidden || p.clash) continue;
     if (!p.fan) { if (p.tx !== undefined && Math.abs(p.tx - p.x) > 0.06) { p.x += Math.sign(p.tx - p.x) * dt * 1.3; p.yaw = Math.sign(p.tx - p.x) * Math.PI / 2; p.y = Math.abs(p.x) > ROAD + 0.05 ? 0.14 : 0; act_(p, "walk"); } else { act_(p, "idle"); if (p.tx !== undefined) p.yaw = -Math.sign(p.x) * Math.PI / 2; } continue; }
-    let tx = p.ox + Math.sin(b * 0.09 + p.phase * 20) * 0.12, tz = front + p.oz + Math.sin(b * 0.07 + p.phase * 31) * 0.15; const ox = p.x, oz = p.z;
+    let tx = p.ox + Math.sin(b * 0.09 + p.phase * 20) * 0.12, tz = front + back_ + p.oz + Math.sin(b * 0.07 + p.phase * 31) * 0.15; const ox = p.x, oz = p.z;
     for (const a of near_) { const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz); if (d < 0.72 && p.job !== "hold") { const k = (0.72 - d) / (d || 0.1); tx += (dx || 0.1) * k; tz += dz * k; } }   // מפנים מקום
     const k = Math.min(1, dt * 3.2); p.x += (tx - p.x) * k; p.z += (tz - p.z) * k - pace_ * PACE * dt * (1 - k); const vx = (p.x - ox) / dt, turn = finished ? Math.PI : Math.PI + Math.max(-0.45, Math.min(0.45, -vx * 0.45)); p.yaw += (turn - p.yaw) * Math.min(1, dt * 4); p.speed = Math.max(0.35, pace_);
     let want = p.job || (finished || (p.keen < share && (line + (p.phase * 10 | 0)) % 4 !== 3) ? (line % 2 && p.keen > 0.3 ? "clap" : p.arm) : "walk"); if (still) want = want === "walk" ? "idle" : want + "Stand"; act_(p, want);
   }
   for (const a of cast()) {
-    if (!a.root.visible) continue; if (a.slot && !a.busy) { const tx = a.slot[0], tz = front + a.slot[1], dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), v = Math.min(2.6, d * 1.6 + pace_ * PACE); a.path = []; if (d > 0.04 || pace_ > 0.1) { const s = Math.min(1, v * dt / (d || 1)); a.root.position.x += dx * s; a.root.position.z += dz * s; } a.moving = pace_ > 0.12 || d > 0.5; a.speed = Math.max(0.7, d > 0.6 ? v : pace_ * PACE); a.yaw = d > 0.6 ? Math.atan2(dx, dz) : Math.PI; a.root.position.y = 0; }
+    if (!a.root.visible) continue; if (a.slot && !a.busy) { const tx = a.slot[0], tz = front + back_ + a.slot[1], dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), v = Math.min(2.6, d * 1.6 + pace_ * PACE); a.path = []; if (d > 0.04 || pace_ > 0.1) { const s = Math.min(1, v * dt / (d || 1)); a.root.position.x += dx * s; a.root.position.z += dz * s; } a.moving = pace_ > 0.12 || d > 0.5; a.speed = Math.max(0.7, d > 0.6 ? v : pace_ * PACE); a.yaw = d > 0.6 ? Math.atan2(dx, dz) : Math.PI; a.root.position.y = 0; }
     else { a.moving = a.path.length > 0; a.root.position.y = Math.abs(a.x) > ROAD + 0.05 ? 0.14 : 0; }
   }
 }
@@ -359,7 +369,7 @@ async function story() {
   const gap = (START - 6 - END - 34) / Math.max(1, PLAN.length); let list = PLAN.map((id, i) => ({ id, at: 11 + i * gap })); const k = list.find(e => e.id === "kiosk"); if (k) { const at = EVENTS.kiosk.place(); if (at === null || at < 5) list = list.filter(e => e !== k); else { k.at = at; list.sort((a, b) => a.at - b.at); } }
   await wait(900); notice(people.sasson, past.count ? choose_([`${NAME}, שוב כאן. יפה. ${role} אצלך, וקדימה.`, "רחוב אחר, אותם אנשים. יוצאים!", `הנה ${NAME}. עכשיו אפשר לצאת.`]) : `${NAME}, ה${role} אצלך. תישאר עם כולם, ושיר חזק. יוצאים!`); await wait(1800); going = true; whistle(); free(); trail(); if (BIG) bigNight();
   for (const e of list) { await until(() => START - 6 - front > e.at); if (finished) return; const have = EVENTS[e.id].cast.every(c => people[c]); if (have) { S.done.push(e.id); await EVENTS[e.id].run(); await wait(2500); if (!goalTarget) free(); } }
-  await until(() => front < END + 14); goal("השער ממש מולכם. עוד קצת!"); await until(() => front < END + 5); arrive();
+  if (finished) return; await until(() => front < END + 14); if (finished) return; goal("השער ממש מולכם. עוד קצת!"); await until(() => front < END + 5); arrive();
 }
 /* לפני משחק גדול: אבוקות ועשן בצבעי הקבוצה, אחת אחרי השנייה */
 function storm(seconds, count = 18, quiet = false) {
@@ -390,12 +400,12 @@ function finish() {
 const clock = new THREE.Clock(); let ready = false;
 function frame(dt) {
   if (!ready) return;
-  PAD.show(mode === "walk"); const b = beatNow(); if (mode === "walk") walk(dt); else if (!me.path.length) me.moving = false;
+  PAD.show(mode === "walk"); const b = beatNow(); if (FIGHT) FIGHT.live(dt); if (mode === "walk") walk(dt); else if (!me.path.length) me.moving = false;
   if (me.keep > 0) { me.keep -= dt; if (me.keep <= 0) { me.keep = 0; me.arm = me.always || null; } } else if (me.pumped > 0) { me.pumped -= dt; if (me.pumped <= 0) me.arm = me.always || null; }
   near_ = [me, ...cast().filter(a => a.root.visible)]; const crowdFrom = near_; if (mode === "walk") near_ = [...near_, ...[1, 1.9, 2.8].map(d => ({ x: me.x - Math.sin(camYaw) * d, z: me.z - Math.cos(camYaw) * d }))]; march(dt); near_ = crowdFrom;   // משאירים פתח מאחוריך, כדי שתמיד תראה את עצמך
   me.root.position.y += ((Math.abs(me.x) > ROAD + 0.05 ? 0.14 : 0) - me.root.position.y) * Math.min(1, dt * 12);
-  for (const a of near_) { a.beat = b; a.update(dt); } film(dt); moveCrowd(dt, b); carry(dt); liveStreet(dt, mode === "cover" || shot ? camera.position.z : me.z); liveFlares(dt); music(dt);
-  if (meeting_) { if (mode === "walk") meeting_.left -= dt; const close = Math.hypot(meeting_.thing.x - me.x, meeting_.thing.z - me.z) < 2.1; $("prompt").hidden = !close || mode !== "walk"; if (close) $("prompt").textContent = meeting_.action || `לדבר עם ${meeting_.thing.name}`; if (meeting_.left <= 0) meeting_.done(false); } else $("prompt").hidden = true;
+  for (const a of near_) { a.beat = b; a.update(dt); } film(dt); moveCrowd(dt, b); carry(dt); FIGHT?.kit(); liveStreet(dt, mode === "cover" || shot ? camera.position.z : me.z); liveFlares(dt); music(dt);
+  if (meeting_) { if (mode === "walk") meeting_.left -= dt; const close = Math.hypot(meeting_.thing.x - me.x, meeting_.thing.z - me.z) < 2.1; $("prompt").hidden = !close || mode !== "walk"; if (close) $("prompt").textContent = meeting_.action || `לדבר עם ${meeting_.thing.name}`; if (meeting_.left <= 0) meeting_.done(false); } else if (FIGHT?.hot) { $("prompt").hidden = !FIGHT.hint || mode !== "walk"; if (FIGHT.hint) $("prompt").textContent = FIGHT.hint; } else $("prompt").hidden = true;
   if (noticeT > 0) { noticeT -= dt; if (noticeT <= 0 && mode !== "talk") { $("talk").hidden = true; $("answers").replaceChildren(); } }
   for (const a of cast()) if (a.root.visible) label(a, a.name, 2.02 + a.root.position.y, goalTarget === a); if (goalTarget && !(goalTarget instanceof Actor)) label(goalTarget, goalTarget.name, goalTarget.height, true); else for (const [t, el] of tags) if (!(t instanceof Actor)) el.hidden = true;
   if (going) $("far").textContent = `מה עכשיו · ${Math.max(0, Math.round(front - END - 5))} מטר לשער`;

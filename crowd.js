@@ -73,7 +73,7 @@ function crowdFrame(name, i, n, { act, mixer, model, arms }) {
 async function bakeMoves(base, table, frame_) {
   const model = THREE.SkeletonUtils.clone(base.model), holder = new THREE.Group(); holder.add(model); model.position.set(0, 0, 0); model.rotation.set(0, 0, 0);
   const meshes = []; model.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
-  const mesh = meshes[0], { bones, boneInverses } = mesh.skeleton, wide = bones.length * 3, data = new Float32Array(wide * table.total * 4), hands = new Float32Array(table.total * 9), neck = model.getObjectByName("Bip01_Neck"), arms = armBones(model);
+  const mesh = meshes[0], { bones, boneInverses } = mesh.skeleton, wide = bones.length * 3, data = new Float32Array(wide * table.total * 4), hands = new Float32Array(table.total * 9), neck = model.getObjectByName("Bip01_Neck") || model.getObjectByName("horse_Spine1"), arms = armBones(model), rest = bones.map(b => [b, b.quaternion.clone()]);
   const mixer = new THREE.AnimationMixer(model), act = {};
   for (const name of Object.keys(base.motions)) {
     const clip = base.motions[name].clone(); clip.tracks = clip.tracks.filter(t => model.getObjectByName(THREE.PropertyBinding.parseTrackName(t.name).nodeName));
@@ -84,16 +84,18 @@ async function bakeMoves(base, table, frame_) {
   for (const [name, { row, n }] of Object.entries(table)) {
     if (name === "total") continue;
     for (let i = 0; i < n; i++) {
-      frame_(name, i, n, { act, mixer, model, arms });
+      frame_(name, i, n, { act, mixer, model, arms, rest });
       for (let b = 0; b < bones.length; b++) { m.multiplyMatrices(bones[b].matrixWorld, boneInverses[b]).multiply(mesh.bindMatrix); const e = m.elements, at = ((row + i) * wide + b * 3) * 4; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[at + r * 4 + c] = e[c * 4 + r]; }
-      ["R", "L"].forEach((s, j) => { hand.setFromMatrixPosition(arms[s][2].matrixWorld); hands.set([hand.x, hand.y, hand.z], (row + i) * 9 + j * 3); }); hand.setFromMatrixPosition(neck.matrixWorld); hands.set([hand.x, hand.y, hand.z], (row + i) * 9 + 6);
+      ["R", "L"].forEach((s, j) => { hand.setFromMatrixPosition((arms[s][2] || neck).matrixWorld); hands.set([hand.x, hand.y, hand.z], (row + i) * 9 + j * 3); }); hand.setFromMatrixPosition(neck.matrixWorld); hands.set([hand.x, hand.y, hand.z], (row + i) * 9 + 6);
       if (performance.now() - since > 14) { await breath(); since = performance.now(); }
     }
   }
   const moves = new THREE.DataTexture(data, wide, table.total, THREE.RGBAFormat, THREE.FloatType); moves.needsUpdate = true;
   const parts = [], mats = [].concat(mesh.material), g = mesh.geometry;
   const join = list => { const all = list.map(x => welded(g, x)); return all.length === 1 ? all[0] : fuse(all); };
-  for (const kind of ["head", "body"]) { const groups = g.groups.filter(x => new RegExp(kind, "i").test(mats[x.materialIndex].name)); if (groups.length) parts.push({ kind, geo: join(groups) }); }
+  if (base.rects) {                                      // כמה חומרים בתמונה אחת: כל חלק עובר לרבע שלו
+    const list = []; for (const x of g.groups) { const n = mats[x.materialIndex].name, k = Object.keys(base.rects).find(k => n.includes(k)); if (!k) continue; const [u, v, w, h] = base.rects[k], q = welded(g, x), t = q.attributes.uv; for (let i = 0; i < t.count; i++) t.setXY(i, u + Math.max(0, Math.min(1, t.getX(i))) * w, v + Math.max(0, Math.min(1, t.getY(i))) * h); list.push(q); } parts.push({ kind: "all", geo: fuse(list) });
+  } else for (const kind of ["head", "body"]) { const groups = g.groups.filter(x => new RegExp(kind, "i").test(mats[x.materialIndex].name)); if (groups.length) parts.push({ kind, geo: join(groups) }); }
   return { base, moves, hands, parts, bones: bones.map(b => b.name) };
 }
 function fuse(list) {
@@ -136,7 +138,7 @@ async function dressFlock(index, look, count, detail = 1024) {
   }
   flock.push(group); return group.people;
 }
-const rowOf = (p, name, t) => { const { row, n } = MOVES[name]; return row + Math.floor((((t % 1) + 1) % 1) * n) % n; };
+const rowOf = (p, name, t) => { const { row, n } = (p.group.table || MOVES)[name]; if (p.frame !== undefined && name === p.move) return row + Math.min(n - 1, Math.floor(p.frame * n)); return row + Math.floor((((t % 1) + 1) % 1) * n) % n; };
 const mat_4 = new THREE.Matrix4(), upAxis = new THREE.Vector3(0, 1, 0), qYaw = new THREE.Quaternion(), sizeV = new THREE.Vector3(), posV = new THREE.Vector3(), ballV = new THREE.Sphere(new THREE.Vector3(), 1.3), sight = new THREE.Frustum(), viewM = new THREE.Matrix4();
 /* beat: כמה פעימות עברו. מי ששר מניף ידיים בדיוק על הקצב */
 function moveCrowd(dt, beat) {
