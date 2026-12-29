@@ -159,8 +159,8 @@ function gateNight(T) {
   const run = f => async () => { await T.free(); if (!left) await f(); }, choose = (...o) => ask(o), close = () => { $("talk").hidden = true; };
   /* מי איפה */
   function place() {
-    for (const id in people) T.away(id, 3); outfit(man.person, { ...plainLook, plain: true, colors: ["#e9e6dc", "#e9e6dc"], pants: "#15161c", shoes: "#101010", hairColor: "חום", glasses: "ראייה" }); outfit(kid.person, { ...plainLook, design: "הקבוצתית", hairColor: "שחור", scarf: main }); outfit(guard.person, { ...plainLook, plain: true, colors: ["#d8e021", "#15161c"], design: "שרוולים", pants: "#15161c", shoes: "#101010", hairColor: "שחור" });
-    man.name = NO_STALL ? "אבו סאמי" : "גדי מהדוכן"; kid.name = "בחור בלי כרטיס"; guard.name = "המאבטח"; man.who = kid.who = null; man.shape = { nose: 1.16, jaw: 1.04, head: 1.02 };
+    for (const id in people) T.away(id, 3); outfit(man.person, { ...plainLook, plain: true, colors: NO_STALL ? ["#5b3a24", "#5b3a24"] : ["#e9e6dc", "#e9e6dc"], pants: "#15161c", shoes: "#101010", hairColor: NO_STALL ? "אפור" : "חום", glasses: NO_STALL ? "בלי" : "ראייה", ...(NO_STALL ? { build: "רחב", skin: "שזוף" } : {}) }); outfit(kid.person, { ...plainLook, design: "הקבוצתית", hairColor: "שחור", scarf: main }); outfit(guard.person, { ...plainLook, plain: true, colors: ["#d8e021", "#15161c"], design: "שרוולים", pants: "#15161c", shoes: "#101010", hairColor: "שחור" });
+    man.name = NO_STALL ? "אבו סאמי" : "גדי מהדוכן"; kid.name = "בחור בלי כרטיס"; guard.name = "המאבטח"; man.who = kid.who = null; man.shape = NO_STALL ? { nose: 1.24, jaw: 1.12, head: 1.04 } : { nose: 1.16, jaw: 1.04, head: 1.02 };
     T.put(MAN, STALL.x + 0.1, STALL.z - 0.1, 0); T.put("stranger", 4.9, -5.9, 0); T.put("moti", CART.x + 1.05, CART.z - 0.2, -Math.PI / 2); T.put("sasson", 0.6, -0.9, 0.3); T.put("omer", 1.7, 0.2, -1.4); T.put("dudu", -0.5, 0.5, 1.5); T.put("nir", 1.4, -2.2, 0.2); T.put(KID_, -8.4, 3.4, 1.2);
     me.path = []; me.root.position.set(-1.6, 0, 4.4); me.yaw = me.root.rotation.y = Math.PI; camYaw = Math.PI; if (!NO_STALL) cover(man, 1.12); for (const s of wall) glue(...s);
   }

@@ -581,14 +581,16 @@ function accessories(model, tris) {
   capGroup.position.set(head.x, head.y + 0.115, head.z + 0.018);
   const glasses = new THREE.Group();
   const frame = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.35, metalness: 0.5 });
-  const lens = new THREE.MeshStandardMaterial({ color: 0x06080a, roughness: 0.1, transparent: true, opacity: 0.12, depthWrite: false });
+  const lens = new THREE.MeshStandardMaterial({ color: 0x06080a, roughness: 0.1, envMapIntensity: 0.25, transparent: true, opacity: 0.12, depthWrite: false });
   for (const x of [-0.033, 0.033]) {
     add(glasses, new THREE.TorusGeometry(0.022, 0.0022, 8, 28), frame, x, 0, 0).scale.y = 0.75;
     add(glasses, new THREE.CircleGeometry(0.022, 28), lens, x, 0, 0).scale.y = 0.75;
     add(glasses, new THREE.BoxGeometry(0.0025, 0.0025, 0.1), frame, x * 2.15, 0.003, -0.05);
   }
   add(glasses, new THREE.BoxGeometry(0.022, 0.0025, 0.0025), frame, 0, 0.004, 0);
-  glasses.position.set(head.x, head.y + 0.081, head.z + 0.114);
+  /* המשקפיים יושבים על העיניים של הפנים האלה, לא על גובה ממוצע */
+  const eyes = model.getObjectByName("Bip01_LEye") && model.getObjectByName("Bip01_REye") ? [at("Bip01_LEye"), at("Bip01_REye")] : null;
+  if (eyes) glasses.position.set((eyes[0].x + eyes[1].x) / 2, (eyes[0].y + eyes[1].y) / 2, (eyes[0].z + eyes[1].z) / 2 + 0.024); else glasses.position.set(head.x, head.y + 0.081, head.z + 0.114);
   scene.add(scarf, tails, capGroup, glasses);
   model.getObjectByName("Bip01_Spine2").attach(tails);
   model.getObjectByName("Bip01_Neck").attach(scarf);
