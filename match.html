@@ -73,6 +73,7 @@ const TALE = (() => { try { const s = !DEMO && JSON.parse(localStorage.getItem("
 <script src="sing.js"></script>
 <script src="cloth.js"></script>
 <script src="stands.js"></script>
+<script src="tifo-art.js"></script>
 <script src="tifo.js"></script>
 <script src="show.js"></script>
 <script src="pitch.js"></script>
@@ -113,7 +114,7 @@ async function perform(e) {
 }
 const RATE = () => (S.fast ? 1.9 : 0.48);
 async function story() {
-  let at = 0; board(); lineUp(0, true); calm(); mood(2, CLAP, 1); cut("fans", 6.5); tell(`${M.label}. ${num(M.crowd.total)} ב${M.ground}.`); later(2.5, () => blazeUp(26, 12, 1)); if (!SHOW && HEAT_) blazeUp(40, Math.round(60 * HEAT_)); await rest_(SHOW ? 6.5 : 10); if (SHOW) { await SHOW.open(); if (HEAT_) blazeUp(26, Math.round(20 * HEAT_)); } if (TALE.caught) { tell("השוטרים מצאו את האבוקות בשער. נכנסתם בלי."); await rest_(3); } mood(2, WATCH, 0.15); cut("stand", 8);
+  let at = 0; board(); lineUp(0, true); calm(); mood(2, CLAP, 1); cut("fans", 6.5); tell(`${M.label}. ${num(M.crowd.total)} ב${M.ground}.`); later(2.5, () => blazeUp(26, 12, 1)); if (!SHOW && HEAT_) blazeUp(40, Math.round(60 * HEAT_)); await rest_(SHOW ? 6.5 : 10); if (SHOW) { await SHOW.open(); if (HEAT_) blazeUp(26, Math.round(20 * HEAT_)); } if (TALE.hate) { tell("בשער פתחו הסדרנים את הבד, קראו מה כתוב, והחרימו אותו. ביציע יש חור במקום תפאורה. אף אחד לא שר."); mood(0, WATCH, 0.4); await rest_(6); calm(); } if (TALE.caught) { tell("השוטרים מצאו את האבוקות בשער. נכנסתם בלי."); await rest_(3); } mood(2, WATCH, 0.15); cut("stand", 8);
   for (const half of [1, 2]) {
     PLAYING.half = half; const base = (half - 1) * 45; if (half === 2) { if (HEAT_) blazeUp(30, Math.round(40 * HEAT_)); cut("fans", 7); tell(`יוצאים לחצי השני. ${lead() > 0 ? "שרים בלי הפסקה." : lead() < 0 ? "עכשיו הם צריכים אותנו." : "הכול פתוח."}`); } await kickOff(half === 1 ? 0 : 1, true); S.t = base; S.run = true; S.half = half;
     if (half === 1 && TALE.line) later(9, () => { tell(TALE.line); cut("fans", 6); });

@@ -2,7 +2,7 @@
    נבנה מעל stands.js ו־flares.js */
 "use strict";
 const SHOW = (() => {
-  const plan = TRY ? TIFO.read() : TALE.show ? TIFO.read(true) : null; if (!plan) return null;
+  const plan = TRY ? TIFO.read() : TALE.show && !TALE.hate ? TIFO.read(true) : null; if (!plan) return null;
   let rect = null, sheet = null, tiles_ = null, words_ = null, up = 0, goal_ = 0, speed = 0.2, time = 0, holders = [], used = false; const NO = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, "YXZ"), X4 = new THREE.Matrix4(), S3 = new THREE.Vector3();
   /* עקומה שעוברת מעל הראשים, משורה לשורה, לפי האורך האמיתי שלה */
   function build() {
