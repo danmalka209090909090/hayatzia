@@ -37,9 +37,13 @@ function skyLight(hdr, change) {
 const HAVEN = "assets/polyhaven/";
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const pending_ = [];                                     // כל מה שצריך לסיים להיטען לפני שנכנסים
-const pictures_ = new THREE.TextureLoader();
-function photo(url, color = true) {
-  let t; pending_.push(new Promise((ok, no) => { t = pictures_.load(url, ok, undefined, () => no(new Error(url))); }));
+const pictures_ = new THREE.ImageLoader(), bits_ = new Map();
+/* הפענוח של התמונה קורה מחוץ לדף, אז שום דבר לא נתקע. ספארי ישן מקבל את הדרך הרגילה */
+const BITS = typeof createImageBitmap === "function" && !(DEVICE.kind === "ios" || /^((?!chrome|android).)*safari/i.test(navigator.userAgent));
+function picture_(url, raw) { url = THREE.DefaultLoadingManager.resolveURL(url); let p = bits_.get(url); if (!p) { p = BITS && !raw ? fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" })) : pictures_.loadAsync(url); bits_.set(url, p); } return p; }
+let up_ = Promise.resolve(); const nextUp = () => up_ = up_.then(() => new Promise(r => setTimeout(r)));
+function photo(url, color = true, raw = false) {         // raw: מציירים ממנה אחר כך על בד, אז שתישאר ישרה
+  const t = new THREE.Texture(); pending_.push(picture_(url, raw).then(async img => { t.image = img; t.needsUpdate = true; if (img instanceof ImageBitmap) t.flipY = false; await nextUp(); renderer.initTexture(t); }));
   if (color) t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, DEVICE.sharp); return t;
 }
 const std = o => new THREE.MeshStandardMaterial(o);

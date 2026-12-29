@@ -171,7 +171,7 @@ const lightFromRoom = () => lightAround(400, 1.7);
 const roomReady = Promise.all(pending_).then(() => settleRoom(STILL, LOWLAST));
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 let odd = 0;
-function liveRoom(dt) { if (odd++ % 2) renderer.shadowMap.needsUpdate = true; for (const f of LIVE) f(dt); }
+function liveRoom(dt) { if (odd++ % (DEVICE.light ? 4 : 2) === 1) renderer.shadowMap.needsUpdate = true; for (const f of LIVE) f(dt); }
 /* ---------- צלילי המקום ---------- */
 function hum(f, q, v, slow = 0, deep = 0.5, type = "bandpass") { const s = audio.createBufferSource(), b = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = noise; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = v; if (slow) { const l = audio.createOscillator(), lg = audio.createGain(); l.frequency.value = slow; lg.gain.value = v * deep; l.connect(lg).connect(g.gain); l.start(); } s.connect(b).connect(g).connect(master); s.start(0, Math.random() * 3); }
 const now_ = (min, max, f) => { (function again() { setTimeout(() => { f(); again(); }, (min + Math.random() * (max - min)) * 1000); })(); };

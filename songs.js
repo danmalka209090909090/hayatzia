@@ -74,6 +74,6 @@ const roar = k => { noiseBurst(620, 0.8, 0.2 * k, 2.6); noiseBurst(1250, 1.1, 0.
 
 /* כמה שורות ברצף, עם תופים ומילים על המסך (לבר ולסוף הצעדה) */
 async function chorus(song, from = 0, count = 2, volume = 1) {
-  for (let i = from; i < from + count; i++) { for (let k = 0; k < 8; k++) thud(k % 4 === 0 ? 0.8 : 0.45, k * BEAT); Sing.sing(song, i, volume); $("chant").textContent = song.lines[i]; await wait(8 * BEAT * 1000); }
+  for (let i = from; i < from + count; i++) { for (let k = 0; k < 8; k++) { thud(k % 4 === 0 ? 0.8 : 0.45, k * BEAT); if (k % 2) Sing.clap(0.35 * volume, k * BEAT); } Sing.sing(song, i, volume); $("chant").textContent = song.lines[i]; await wait(8 * BEAT * 1000); }
   $("chant").textContent = "";
 }

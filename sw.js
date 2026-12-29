@@ -1,5 +1,5 @@
 /* שומר את התמונות והדמויות במכשיר. קוד המשחק תמיד נלקח מהרשת קודם, כדי שעדכונים יגיעו מיד */
-const HEAVY = "yatzia-assets-1", CODE = "yatzia-code-1";
+const HEAVY = "yatzia-assets-2", CODE = "yatzia-code-1";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("yatzia-") && k !== HEAVY && k !== CODE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 const keep = async (name, req, res) => { if (res.ok && res.status === 200) try { await (await caches.open(name)).put(req, res.clone()); } catch { /* אין מקום פנוי */ } return res; };

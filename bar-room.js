@@ -164,7 +164,7 @@ const neonArt = drawing(1024, 320, g => { g.clearRect(0, 0, 1024, 320); g.font =
 const neonBack = put(box(1.9, 0.62, 0.03), std({ color: 0x0a0a0c, roughness: 0.95, envMapIntensity: 0.2 }), -4.35, 2.3, -ROOM.d / 2 + 0.05); neonBack.castShadow = false;
 const neon = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.61), new THREE.MeshBasicMaterial({ map: neonArt, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); neon.position.set(-4.35, 2.3, -ROOM.d / 2 + 0.085); scene.add(neon);
 const tv = document.createElement("canvas"); tv.width = 640; tv.height = 360; const tvArt = new THREE.CanvasTexture(tv); tvArt.encoding = THREE.sRGBEncoding;
-const pitch = new Image(); pending_.push(new Promise((ok, no) => { pitch.onload = ok; pitch.onerror = no; pitch.src = "assets/bar/tv.jpg"; }));
+const pitch = new Image(); pending_.push(new Promise((ok, no) => { pitch.onload = ok; pitch.onerror = no; pitch.src = "assets/bar/tv.webp"; }));
 put(box(0.05, 0.84, 1.46), BLACK, -ROOM.w / 2 + 0.1, 1.95, 0.3); put(box(0.08, 0.2, 0.3), METAL, -ROOM.w / 2 + 0.04, 1.95, 0.3);
 const tvFace = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.8), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.18, emissive: 0xffffff, emissiveMap: tvArt, emissiveIntensity: 0.85 })); tvFace.position.set(-ROOM.w / 2 + 0.128, 1.95, 0.3); tvFace.rotation.y = Math.PI / 2; scene.add(tvFace);
 let tvClock = 0;
@@ -221,7 +221,7 @@ const roomReady = Promise.all(pending_).then(() => settleRoom([drumBox, drumSkin
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 let tvTime = 0, flicker = 0, odd = 0;
 function liveRoom(dt) {
-  if (odd++ % 2) renderer.shadowMap.needsUpdate = true;  // הצללים מתעדכנים בכל תמונה שנייה, לא רואים הבדל
+  if (odd++ % (DEVICE.light ? 4 : 2) === 1) renderer.shadowMap.needsUpdate = true;  // הצללים מתעדכנים בכל תמונה שנייה, לא רואים הבדל
   tvTime += dt; tvClock += dt; if (tvTime > 0.1 && pitch.complete) { tvTime = 0; television(); }
   flicker -= dt; if (flicker < -9) flicker = 0.25; const on = flicker > 0 && Math.random() < 0.5 ? 0.35 : 1; neon.material.opacity = on; neonLight.intensity = 9 * on;
   DRUM.hit = Math.max(0, DRUM.hit - dt * 5); drumSkin.position.z = 0.212 - Math.sin(DRUM.hit * 9) * 0.012 * DRUM.hit; drumBox.scale.setScalar(1 + DRUM.hit * 0.025);

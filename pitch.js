@@ -30,9 +30,9 @@ function playFrame(name, i, n, { act, mixer, model, arms }) {
 const STRIDE = { walk: 1.44, run: 2.5, sprint: 3.7 };   // כמה מטרים עוברים במחזור אחד. נמדד מההקלטה בטעינה
 const ROCK = "assets/rocketbox/";
 async function loadBody(i) {
-  const [model, idle, walk, run, sprint] = await Promise.all([fbx.loadAsync(`${ROCK}Sports_Male_0${i + 1}.fbx`), ...["m_idle_neutral_01", "m_walk_neutral", "m_run_neutral", "m_run_fast_01"].map(n => motion(n + ".max.fbx"))]), size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()), k = 1.81 / size.y; model.scale.multiplyScalar(k); model.updateMatrixWorld(true);
+  const [model, idle, walk, run, sprint] = await Promise.all([fbx.loadAsync(`${ROCK}Sports_Male_0${i + 1}.fbx`), ...["m_idle_neutral_01", "m_walk_neutral", "m_run_neutral", "m_run_fast_01"].map(n => motion(n + ".move"))]), size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()), k = 1.81 / size.y; model.scale.multiplyScalar(k); model.updateMatrixWorld(true);
   const unit = new THREE.Vector3().setFromMatrixScale(model.getObjectByName("Bip01").parent.matrixWorld).x; for (const [n, clip] of [["run", run], ["sprint", sprint]]) { const v = clip.tracks.find(t => t.name === "Bip01.position").values, e = v.length - 3, far = Math.hypot(v[e] - v[0], v[e + 1] - v[1], v[e + 2] - v[2]) * unit; if (far > 1 && far < 6) STRIDE[n] = far; }
-  const pic = (n, c) => photo(`${ROCK}player${i}_${n}.jpg`, c), skin = { body: pic("body"), head: pic("head"), bodyDepth: pic("bodydepth", false), headDepth: pic("headdepth", false) }; await Promise.all(pending_);
+  const pic = (n, c) => photo(`${ROCK}player${i}_${n}.jpg`, c, true), skin = { body: pic("body"), head: pic("head"), bodyDepth: pic("bodydepth", false), headDepth: pic("headdepth", false) }; await Promise.all(pending_);
   return { ...(await bakeMoves({ model, motions: { idle, walk, run, sprint } }, PLAY, playFrame)), skin };
 }
 

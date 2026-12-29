@@ -254,7 +254,7 @@ function music(dt) {
   if (!singing()) return; const b = beatNow(), n = Math.floor(b);
   if (n > lastBeat) {
     if (n - lastBeat < 3 || lastBeat < 0) {
-      const k = n % 8, talk = mode === "talk" ? 0.3 : 1; if (S.drum) { thud((k % 4 === 0 ? 0.75 : 0.45) * talk); if (k === 6 || k === 3) thud(0.35 * talk, BEAT / 2); } if (k % 2) noiseBurst(1700, 0.9, 0.05 * talk * (0.3 + stats.mood / 100), 0.09, "bandpass", 0.004);
+      const k = n % 8, talk = mode === "talk" ? 0.3 : 1; if (S.drum) { thud((k % 4 === 0 ? 0.75 : 0.45) * talk); if (k === 6 || k === 3) thud(0.35 * talk, BEAT / 2); } if (k % 2) Sing.clap(0.45 * talk * (0.3 + stats.mood / 100));
       const step = n - songStart; if (step >= (song.beats || 64)) nextSong(n); else if (step >= 0 && step % 8 === 0) Sing.sing(song, step / 8, (0.35 + stats.mood / 110) * talk);
     } lastBeat = n;
   }
@@ -399,7 +399,7 @@ function frame(dt) {
   if (noticeT > 0) { noticeT -= dt; if (noticeT <= 0 && mode !== "talk") { $("talk").hidden = true; $("answers").replaceChildren(); } }
   for (const a of cast()) if (a.root.visible) label(a, a.name, 2.02 + a.root.position.y, goalTarget === a); if (goalTarget && !(goalTarget instanceof Actor)) label(goalTarget, goalTarget.name, goalTarget.height, true); else for (const [t, el] of tags) if (!(t instanceof Actor)) el.hidden = true;
   if (going) $("far").textContent = `מה עכשיו · ${Math.max(0, Math.round(front - END - 5))} מטר לשער`;
-  if (odd_ % 2) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+  if (odd_ % (DEVICE.light ? 4 : 2) === 1) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
 }
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 renderer.setAnimationLoop(() => { const dt = clock.getDelta(); if (ready) pace(dt); frame(Math.max(0.001, Math.min(0.05, dt))); });

@@ -8,10 +8,13 @@ const DEVICE = (() => {
   const ua = navigator.userAgent, fingers = navigator.maxTouchPoints || 0;
   const kind = { iphone: "ios", ipad: "ios", weak: "android" }[ask] || ask || (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && fingers > 1) ? "ios" : /Android/.test(ua) ? "android" : /Macintosh/.test(ua) ? "mac" : "windows");
   const phone = kind === "ios" || kind === "android", memory = navigator.deviceMemory || (phone ? 6 : 8), down = +box_.get("yatzia.down") || 0;
-  const level = Math.max(0, (phone ? (ask === "weak" || memory <= 3 ? 0 : 1) : memory <= 4 ? 1 : 2) - down);      // 2 מחשב, 1 טלפון, 0 מכשיר חלש
+  /* מחשב שהדפדפן שלו עובד על כרטיס המסך החלש המובנה: אותו משחק, עם תמונות קטנות יותר */
+  let card = box_.get("yatzia.card"); if (card === null && !phone) { card = ""; try { const gl = document.createElement("canvas").getContext("webgl"), i = gl?.getExtension("WEBGL_debug_renderer_info"); card = (i && gl.getParameter(i.UNMASKED_RENDERER_WEBGL)) || ""; gl?.getExtension("WEBGL_lose_context")?.loseContext(); } catch { /* אין */ } box_.set("yatzia.card", card); }
+  const slow = !phone && !ask && /Intel(?!.*Arc)|Radeon(\(TM\))? (Graphics|Vega)|Vega \d+ Graphics|SwiftShader|Basic Render|llvmpipe/i.test(card || "");
+  const level = Math.max(0, (phone ? (ask === "weak" || memory <= 3 ? 0 : 1) : memory <= 4 || slow ? 1 : 2) - down);      // 2 מחשב, 1 טלפון, 0 מכשיר חלש
   const at = (...list) => list[level];
-  return { kind, phone, level, box: box_, touch: phone || (matchMedia("(pointer:coarse)").matches && fingers > 0), app: matchMedia("(display-mode:standalone), (display-mode:fullscreen)").matches || !!navigator.standalone, light: level < 2,
-    skin: at(1024, 1024, 2048), layer: at(0.25, 0.5, 1), quality: at(0.055, 0.09, 0.26), lowest: at(0.03, 0.04, 0.1), full: at(0.1, 0.2, 1), shadow: at(1024, 1024, 2048), sharp: at(2, 4, 16), smoke: at(200, 380, 1000), thin: at(2.6, 1.8, 1), near: at(8, 12, 26), flags: at(0.4, 0.6, 1), fans: at(6, 8, 12), cell: at([64, 112], [96, 168], [128, 224]), loads: at(1, 2, 8) };
+  return { kind, phone, slow, level, box: box_, touch: phone || (matchMedia("(pointer:coarse)").matches && fingers > 0), app: matchMedia("(display-mode:standalone), (display-mode:fullscreen)").matches || !!navigator.standalone, light: level < 2,
+    skin: at(1024, 1024, 2048), layer: at(0.25, 0.5, 1), quality: at(0.055, 0.09, 0.26), lowest: at(0.03, 0.04, 0.1), full: at(0.1, 0.2, 1), shadow: at(1024, 1024, 2048), sharp: at(2, 4, 16), smoke: at(200, 380, 1000), thin: at(2.6, 1.8, 1), near: at(6, 8, 26), flags: at(0.4, 0.6, 1), fans: at(6, 8, 12), cell: at([64, 112], [96, 168], [128, 224]), loads: phone ? at(1, 2, 8) : 8 };
 })();
 
 /* ---------- ג'ויסטיק: f קדימה ואחורה, s לצדדים, מ־1- עד 1 ---------- */

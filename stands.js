@@ -2,7 +2,7 @@
    שצולמו כאן בטעינה מכל הכיוונים ובכל התנוחות. ככה כל האצטדיון מלא והמחשב לא נתקע */
 "use strict";
 const FANS = [], VIEWS = 5, POSES = 8, [CELL_W, CELL_H] = DEVICE.cell, COLS = 32, KINDS = 18, CELL_M = 1.3, NEAR = 8.5, NEAR_MAX = DEVICE.near;
-setMoves([["idle", IDLE_], ["clapStand", 64], ["pumpStand", 64], ["upStand", 64], ["booStand", 64], ["headStand", WALK_], ["flagStand", 64], ["flareStand", WALK_], ["sit", 1], ["walk", WALK_], ["run", WALK_], ["runUp", WALK_]]);
+setMoves([["idle", IDLE_], ["clapStand", 64], ["pumpStand", 64], ["singStand", 64], ["upStand", 64], ["booStand", 64], ["headStand", WALK_], ["flagStand", 64], ["flareStand", WALK_], ["sit", 1], ["walk", WALK_], ["run", WALK_], ["runUp", WALK_]]);
 /* מצב הרוח של כל קבוצת קהל: 0 שלנו, 1 האולטראס שלהם, 2 שאר הקהל הביתי, 3 סדרנים */
 const MOOD = { now: [1, 1, 0, 0], was: [0, 0, 0, 0], since: [9, 9, 9, 9], level: [0.7, 0.6, 0.1, 0] }, WATCH = 0, SING = 1, GOAL = 2, SAD = 3, BOO = 4, CLAP = 5, DOWN = 6;
 function mood(side, mode, level = MOOD.level[side]) { MOOD.level[side] = level; if (MOOD.now[side] === mode) return; MOOD.was[side] = MOOD.now[side]; MOOD.now[side] = mode; MOOD.since[side] = 0; }
@@ -84,7 +84,7 @@ async function loadFans(tick) {
   const hairs = ["טבעי", "שחור", "חום", "טבעי", "אפור", "שחור", "חום", "טבעי"], pants = ["#151515", "#1d2a4a", "#39424a", "#1d2a4a", "#6b6e76"], tee = (c, i) => plain([c.color, i % 2 ? c.color2 : c.color, c.color2], { design: i % 2 ? "הקבוצתית" : "הקלאסית", pants: pants[i % 5], hairColor: hairs[(i * 3) % 8], skin: ["טבעי", "שזוף", "בהיר", "חום"][i % 4] });
   const looks = [...Array.from({ length: 8 }, (_, i) => [i, { ...plainLook, design: designs[(i * 3) % designs.length], hairColor: hairs[i], pants: pants[i % 5], shoes: "#151515", skin: ["טבעי", "שזוף", "טבעי", "בהיר", "חום"][i % 5], mask: ["בלי", "בלי", "שחורה", "בלי", "בלי", "בצבעי הקבוצה", "בלי", "בלי"][i] }]),
     [0, tee(HOME, 0)], [3, tee(HOME, 1)], [1, plain(["#39424a"], { pants: "#1d2a4a" })], [4, plain(["#8d8f94"], { hairColor: "אפור" })], [2, tee(foe, 2)], [5, tee(foe, 3)], [6, plain(["#1a1b1f"], { pants: "#151515" })], [1, plain(["#565b63"], { hairColor: "שחור" })], [3, plain(["#e8641b", "#1b1c20"], { design: "שרוולים", pants: "#151515" })], [4, plain(["#b9c71c", "#1b2436", "#1b2436"], { design: "שרוולים", pants: "#161c2b", shoes: "#101010" })]];
-  const run = await motion("m_run_neutral.max.fbx"); for (const i of new Set(looks.map(([k]) => all[k % all.length]).concat(look.character))) (await loadBase(i)).motions.run = run;
+  const run = await motion("m_run_neutral.move"); for (const i of new Set(looks.map(([k]) => all[k % all.length]).concat(look.character))) (await loadBase(i)).motions.run = run;
   for (const [kind, [i, o]] of looks.entries()) {
     const list = await dressFlock(all[i % all.length], o, kind < 8 ? NEAR_MAX : 1, 1024), group = list[0].group, scarfed = kind < 8 && kind % 3 !== 2 && kind !== 5; CROWD.length = 0; flock.length = 0; group.people = [];
     picture(kind, group, scarfed); if (kind < 8) kinds[kind] = Object.assign(group, { scarfed }); else if (kind > 15) GUARD_.push(group); else for (const m of group.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose(); for (const l of Object.values(group.layers)) l.target.dispose(); } tick(); await breath();
@@ -130,7 +130,7 @@ function chooseNear() {                                  // מי קרוב עכש
 }
 function wants(p) {                                      // אותם כללים כמו בתמונות, כדי שלא יראו הבדל
   if (p.job === "hold") return "upStand"; if (p.job) return p.job + "Stand"; const mode = modeOf(p), level = MOOD.level[0];
-  return mode === WATCH ? "idle" : mode === SING ? (p.keen < level ? (p.phase < 0.5 ? "clapStand" : "pumpStand") : "idle") : mode === GOAL ? (p.keen < 0.9 ? "upStand" : "pumpStand") : mode === SAD ? (p.keen < 0.62 ? "headStand" : "idle") : mode === DOWN ? (p.keen < 0.95 ? "sit" : "idle") : mode === BOO ? (p.keen < 0.7 ? "booStand" : "idle") : "clapStand";
+  return mode === WATCH ? "idle" : mode === SING ? (p.keen < level ? (p.phase < 0.5 ? "clapStand" : "pumpStand") : "singStand") : mode === GOAL ? (p.keen < 0.9 ? "upStand" : "pumpStand") : mode === SAD ? (p.keen < 0.62 ? "headStand" : "idle") : mode === DOWN ? (p.keen < 0.95 ? "sit" : "idle") : mode === BOO ? (p.keen < 0.7 ? "booStand" : "idle") : "clapStand";
 }
 function liveStands(dt, beat, fire) {
   for (let i = 0; i < 4; i++) MOOD.since[i] += dt; const u = cardMat.uniforms; u.uBeat.value = beat; u.uTime.value = (u.uTime.value + dt) % 1000; u.uFire.value += (fire - u.uFire.value) * Math.min(1, dt * 3); if (turn_++ % 6 === 0) chooseNear(); const time = u.uTime.value;

@@ -601,6 +601,8 @@ function accessories(model, tris) {
 
 /* ---------- טעינה ---------- */
 const DIR = "assets/rocketbox/";
+/* צורות, דמויות ותאורה שמורות ארוזות (gz). פותחים אותן כאן, וכל השאר לא מרגיש הבדל */
+{ const load = THREE.FileLoader.prototype.load; THREE.FileLoader.prototype.load = function (url, ok, ...rest) { return this.responseType === "arraybuffer" && /(^|\/)assets\/.*\.(fbx|bin|hdr)$/.test((this.path || "") + url) ? load.call(this, url + ".gz", b => { const u = new Uint8Array(b); ok(u[0] === 31 && u[1] === 139 ? fflate.gunzipSync(u).buffer : b); }, ...rest) : load.call(this, url, ok, ...rest); }; }
 const manager = new THREE.LoadingManager();
 const blank = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 manager.setURLModifier(url => /\.(tga|png|jpg)$/i.test(url) && !url.startsWith("data:") ? blank : url);
@@ -633,7 +635,9 @@ async function lightAround(far, y) {
   scene.environment = pm.fromCubemap(cube.texture).texture; pm.dispose(); cube.dispose(); renderer.shadowMap.needsUpdate = true; await cardDone(renderer.getContext());
 }
 function lightLoads() { renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has("check"); renderer.capabilities.getMaxAnisotropy = (f => () => Math.min(DEVICE.sharp, f()))(renderer.capabilities.getMaxAnisotropy); }
-if (DEVICE.light) THREE.DefaultLoadingManager.setURLModifier(url => /(^|\/)assets\/(?!phone\/).*\.(jpg|hdr)$/.test(url) ? url.replace(/(^|\/)assets\//, "$1assets/phone/") : url);
+THREE.DefaultLoadingManager.setURLModifier(url => {       // תמונות בפורמט קטן, ולמכשיר חלש גם צורות ותמונות קלות
+  if (!/(^|\/)assets\/.*\.(jpg|gltf|(hdr|bin)(\.gz)?)$/.test(url)) return url; if (DEVICE.light && !/assets\/phone\//.test(url)) url = url.replace(/(^|\/)assets\//, "$1assets/phone/"); return url.replace(/\.jpg$/, ".webp");
+});
 const pictureLoader = new THREE.TextureLoader();
 async function pixels(name) {                            // תמונה כמספרים, בגודל שהמכשיר מחזיק
   const img = (await pictureLoader.loadAsync(`${DIR}${name}.jpg`)).image, c = document.createElement("canvas"); c.width = c.height = SIZE; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, SIZE, SIZE);
@@ -676,8 +680,13 @@ function prepareAside(input) {
   });
 }
 
+/* תנועה ארוזה: ראש קצר שמתאר כל עצם, ואחריו המספרים. קטן פי ארבעים מהקובץ המקורי */
+function unpackMove(b) {
+  const n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), at = 4 + n;
+  return new THREE.AnimationClip("move", head.duration, head.tracks.map(([name, turn, k, t, v]) => { const times = Float32Array.from(new Uint16Array(b, at + t, k), x => x / 65535 * head.duration); return turn ? new THREE.QuaternionKeyframeTrack(name, times, Float32Array.from(new Int16Array(b, at + v, k * 4), x => x / 32767)) : new THREE.VectorKeyframeTrack(name, times, new Float32Array(b, at + v, k * 3)); }));
+}
 const clips = {};                                        // התנועות משותפות לכל הדמויות, טוענים פעם אחת
-const motion = file => clips[file] || (clips[file] = fbx.loadAsync(DIR + file).then(f => f.animations[0], e => { delete clips[file]; throw e; }));
+const motion = file => clips[file] || (clips[file] = fetch(DIR + file).then(async r => { if (!r.ok) throw new Error(file); return unpackMove(await r.arrayBuffer()); }).catch(e => { delete clips[file]; throw e; }));
 const breath = () => new Promise(done => setTimeout(done));   // נותן למסך להמשיך לזוז בין שלבי הטעינה
 const bases = {};
 const loadBase = index => bases[index] || (bases[index] = (async () => { await turn_in(); try { return await makeBase(index); } finally { turn_out(); } })().catch(e => { delete bases[index]; throw e; }));
@@ -685,7 +694,7 @@ async function makeBase(index) {
   const [folder, code] = CHARACTERS[index];
   const strands = async () => { const [data, alpha] = await Promise.all([pixels(`${code}_opacity_color`), pixels(`${code}_opacity_alpha`)]); for (let i = 3; i < data.length; i += 4) data[i] = alpha[i - 1]; return data; }, depth = name => pictureLoader.loadAsync(`${DIR}${code}_${name}_normal.jpg`);
   const [model, idle, walk, cheer, body, face, hair, bodyDepth, faceDepth] = await Promise.all([
-    fbx.loadAsync(`${DIR}${folder}.fbx`), ...["m_idle_neutral_01.max.fbx", "m_walk_neutral.max.fbx", "m_cheer_03.max.fbx"].map(motion),
+    fbx.loadAsync(`${DIR}${folder}.fbx`), ...["m_idle_neutral_01.move", "m_walk_neutral.move", "m_cheer_03.move"].map(motion),
     pixels(`${code}_body_color`), pixels(`${code}_head_color`), index > 0 && index < 4 ? strands() : null,   // רק לחלק מהדמויות יש שכבת שיער נפרדת
     depth("body"), depth("head")   // קמטים ועומק בבד ובעור
   ]);

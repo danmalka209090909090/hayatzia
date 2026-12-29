@@ -51,13 +51,18 @@ function welded(g, group) {                              // מאחד נקודו�
 const recorded = {};
 const record = index => recorded[index] || (recorded[index] = recordMoves(index));
 const recordMoves = async index => bakeMoves(await loadBase(index), MOVES, crowdFrame);
+/* מי ששר פותח את הפה, שתי הברות בכל פעימה. בגול הפה פתוח לגמרי */
+function sings_(model, name, beat) {
+  const jaw = model.getObjectByName("Bip01_MJaw"); if (!jaw) return; const rest = jaw.userData.rest ||= jaw.quaternion.clone(); jaw.quaternion.copy(rest);
+  const wide = /^(up|runUp|boo)/.test(name) ? 0.34 : /^(idle|sit|walk|run|head)/.test(name) ? 0 : 0.32 * Math.pow(Math.abs(Math.sin(beat * Math.PI * 2)), 0.7) * [1, 0.6, 0.85, 0.5, 1, 0.7, 1, 0.9][Math.floor(beat * 2) % 8]; if (wide) jaw.rotateZ(-wide);
+}
 /* איך עומד אדם בקהל בתמונה אחת של תנועה */
 function crowdFrame(name, i, n, { act, mixer, model, arms }) {
   const still = name === "idle" || name === "sit" || name.endsWith("Stand"), a = still ? act.idle : name.startsWith("run") && act.run || act.walk, k = i / n, d = a.getClip().duration, loops = n / WALK_;
   if (!i) { mixer.stopAllAction(); a.reset().play(); } a.time = still ? (name === "idle" ? k * d : 0.6 + Math.sin(k * Math.PI * 2) * 0.35) : (k * loops * d) % d; mixer.update(0);
   model.position.y = name === "sit" ? -0.43 : 0; model.updateMatrixWorld(true);
   if (name === "sit") for (const [s, x] of [["L", 0.12], ["R", -0.12]]) { const [t, c, f] = ["Thigh", "Calf", "Foot"].map(b => model.getObjectByName(`Bip01_${s}_${b}`)); aim_(t, c, [x, -0.05, 1]); aim_(c, f, [0, -1, 0.12]); }
-  else pose(arms, name === "runUp" ? "up" : name.replace("Stand", ""), k * loops * 2 % 2); model.updateMatrixWorld(true);
+  else pose(arms, name === "runUp" ? "up" : name.replace("Stand", ""), k * loops * 2 % 2); sings_(model, name, k * loops * 2); model.updateMatrixWorld(true);
 }
 async function bakeMoves(base, table, frame_) {
   const model = THREE.SkeletonUtils.clone(base.model), holder = new THREE.Group(); holder.add(model); model.position.set(0, 0, 0); model.rotation.set(0, 0, 0);
@@ -135,7 +140,7 @@ function moveCrowd(dt, beat) {
     for (const p of group.people) {
       p.walked += dt * (p.speed ?? 1) * p.pace / 1.0667; p.mix = Math.max(0, p.mix - dt * 3.5);
       if (p.hidden) continue;
-      const at = name => rowOf(p, name, name === "idle" || name === "flareStand" || name === "holdStand" ? p.phase + p.walked * 0.09 : ARMS[name.replace("Stand", "")] && MOVES[name].n > WALK_ ? beat / 4 + Math.floor(p.phase * 4) / 4 + (p.phase * 7 % 1 - 0.5) * 0.045 : p.phase + p.walked);
+      const at = name => rowOf(p, name, name === "idle" || name === "flareStand" || name === "holdStand" ? p.phase + p.walked * 0.09 : (ARMS[name.replace("Stand", "")] || name === "singStand") && MOVES[name].n > WALK_ ? beat / 4 + Math.floor(p.phase * 4) / 4 + (p.phase * 7 % 1 - 0.5) * 0.045 : p.phase + p.walked);
       p.row = at(p.move); posV.set(p.x, p.y || 0, p.z); ballV.center.set(p.x, (p.y || 0) + 1, p.z);
       if (!sight.intersectsSphere(ballV) || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < 0.7) { p.seen = false; continue; }
       p.seen = true;

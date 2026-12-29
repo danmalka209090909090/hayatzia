@@ -124,8 +124,8 @@ const BIG_GROUND = SEATS > 9000, sides = SEATS > 4000 ? 2 : 1, ownRows = clampRo
 
 /* הכיסאות: צורה אחת קטנה, אלפי פעמים, בצבעי הקבוצה המארחת */
 {
-  const shape = new THREE.Shape([[0, 0], [0.4, 0.02], [0.43, 0.42], [0.39, 0.42], [0.36, 0.07], [0, 0.05]].map(p => new THREE.Vector2(...p))), geo = new THREE.ExtrudeGeometry(shape, { depth: 0.42, bevelEnabled: false }); geo.translate(0, 0, -0.21).rotateY(-Math.PI / 2); geo.translate(0, 0.36, -0.12);
-  const mesh = new THREE.InstancedMesh(geo, std({ color: 0xffffff, roughness: 0.55 }), SEATING.length), m = new THREE.Matrix4(), a = lin(HOME.color).multiplyScalar(0.75), b = lin(HOME.color2).multiplyScalar(0.45), c = new THREE.Color();
+  const shape = new THREE.Shape([[0, 0], [0.4, 0.02], [0.43, 0.42], [0.39, 0.42], [0.36, 0.07], [0, 0.05]].map(p => new THREE.Vector2(...p))), geo = DEVICE.light ? new THREE.BufferGeometry() : new THREE.ExtrudeGeometry(shape, { depth: 0.42, bevelEnabled: false }); if (DEVICE.light) { geo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0.04, 0, 0, 0.04, 0.42, 0.38, 0.05, 0.42, 0.38, 0.05, 0, 0.38, 0.05, 0, 0.38, 0.05, 0.42, 0.42, 0.42, 0.42, 0.42, 0.42, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); geo.computeVertexNormals(); } geo.translate(0, 0, -0.21).rotateY(-Math.PI / 2); geo.translate(0, 0.36, -0.12);
+  const mesh = new THREE.InstancedMesh(geo, std({ color: 0xffffff, roughness: 0.55, side: DEVICE.light ? THREE.DoubleSide : THREE.FrontSide }), SEATING.length), m = new THREE.Matrix4(), a = lin(HOME.color).multiplyScalar(0.75), b = lin(HOME.color2).multiplyScalar(0.45), c = new THREE.Color();
   SEATING.forEach((s, i) => { m.makeRotationY(s.yaw + Math.PI).setPosition(s.x, s.y, s.z); mesh.setMatrixAt(i, m); const stripe = Math.sin(s.along * 0.24 + s.row * 0.5) > 0.72; c.copy(stripe ? b : a).multiplyScalar(0.8 + rnd() * 0.25); mesh.setColorAt(i, c); }); mesh.frustumCulled = false; mesh.userData.crowd = true; scene.add(mesh);
 }
 

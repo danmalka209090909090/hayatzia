@@ -12,7 +12,7 @@ class Actor {
     this.root = new THREE.Group(); this.root.add(person.model); this.root.position.set(x, 0, z); this.root.rotation.y = yaw;
     scene.add(this.root); person.model.visible = true; under(0, 0, 0.72, 0.6, this.root, 0.008);
     const bone = n => person.model.getObjectByName("Bip01_" + n);
-    this.head = bone("Head"); this.jaw = bone("MJaw"); this.lids = [bone("LEyeBlinkTop"), bone("REyeBlinkTop")]; this.nose = bone("MNose");
+    this.head = bone("Head"); this.jaw = bone("MJaw"); this.shut = this.jaw?.quaternion.clone(); this.lids = [bone("LEyeBlinkTop"), bone("REyeBlinkTop")]; this.nose = bone("MNose");
     this.pick = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.85, 8), new THREE.MeshBasicMaterial()); this.pick.position.y = 0.92; this.pick.visible = false; this.pick.userData.actor = this; this.root.add(this.pick);
     this.turn = 0;
     this.play("idle"); person.acts.idle.time = Math.random() * 11; person.acts.idle.timeScale = 0.85 + Math.random() * 0.3;
@@ -50,11 +50,11 @@ class Actor {
     if (nod) Q2.multiply(Q3.setFromAxisAngle(SIDE.set(Math.cos(this.root.rotation.y), 0, -Math.sin(this.root.rotation.y)), nod));
     this.head.quaternion.premultiply(parent).premultiply(Q2).premultiply(parent.invert());
     if (this.arm) pose(this.arms || (this.arms = armBones(this.person.model)), this.arm, (this.beat || 0) % 2, this.root.rotation.y);
-    if (this.jaw && this.talking) this.jaw.rotateZ(-JAW * Math.max(0, Math.sin(this.nod * 13) * 0.6 + Math.sin(this.nod * 7.7) * 0.5));
+    if (this.jaw) { const loud = !this.talking && (this.arm || this.act === "cheer" || this.led) && typeof Sing !== "undefined" ? Sing.mouth() : 0; this.jaw.quaternion.copy(this.shut); if (this.talking) this.jaw.rotateZ(-JAW * Math.max(0, Math.sin(this.nod * 13) * 0.6 + Math.sin(this.nod * 7.7) * 0.5)); else if (loud) this.jaw.rotateZ(-WIDE * loud); }
     if (this.shape) { this.nose?.scale.setScalar(this.shape.nose); this.jaw?.scale.set(this.shape.jaw, 1, this.shape.jaw); this.head.scale.setScalar(this.shape.head); }
   }
 }
-const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(), JAW = 0.16;
+const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(), JAW = 0.16, WIDE = 0.34;
 
 /* כולם בנויים מהדמויות המציאותיות, אבל אף אחד לא מקבל את הדמות שהשחקן בחר */
 const others = CHARACTERS.map((c, i) => i).filter(i => i !== look.character);
