@@ -30,7 +30,7 @@
   <p id="coverText"></p>
   <p class="help" id="coverHelp">המצלמה עובדת לבד: היציע, המשחק והתגובה של האנשים. אפשר גם לבחור לבד עם 1 עד 4, ולהסתכל לצדדים עם החיצים.</p>
   <button type="button" class="main" id="enter" disabled>טוען…</button>
-  <p><a href="bar.html" style="color:#b8afbd">חזרה לבר</a> · <a href="songs.html" style="color:#b8afbd">השירים של היציע</a> · <a href="tifo.html" style="color:#b8afbd">שולחן הציור</a></p>
+  <p><a href="bar.html" style="color:#b8afbd">חזרה לסיפור</a> · <a href="songs.html" style="color:#b8afbd">השירים של היציע</a> · <a href="tifo.html" style="color:#b8afbd">שולחן הציור</a></p>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -163,7 +163,7 @@ function music(dt) {
 /* ---------- כפתורים ---------- */
 function buttons() {
   const b = (text, on, f, main) => { const x = document.createElement("button"); x.type = "button"; x.textContent = text; x.onclick = () => { f(); buttons(); x.blur(); }; if (main) x.className = "main"; if (on !== null) x.setAttribute("aria-pressed", on); return x; }, gap = () => document.createElement("span");
-  $("bar").replaceChildren(...(TRY ? [b("חזרה לשולחן הציור", null, () => { location.href = "tifo.html"; }, true), b("מהמגרש", view === "show" || view === "auto", () => { view = "auto"; }), b("מהיציע", view === "stand", () => { view = "stand"; }), b("האנשים", view === "fans", () => { view = "fans"; })] : S.over ? [b("חזרה לבר, עם כולם", null, () => { location.href = DEMO ? location.href : "bar.html"; }, true)] : [...[["auto", "מצלמה לבד"], ["stand", "מהיציע"], ["fans", "האנשים"], ["pitch", "המגרש"]].map(([k, t]) => b(t, view === k, () => { view = k; })), gap(), b("חלון קטן", inset, () => { inset = !inset; }), b("מהיר", S.fast, () => { S.fast = !S.fast; }), b("ישר לסוף", null, () => end(true))]), b(muted ? "קול: כבוי" : "קול: פועל", null, () => { muted = !muted; setVolume(); }));
+  $("bar").replaceChildren(...(TRY ? [b("חזרה לשולחן הציור", null, () => { location.href = "tifo.html"; }, true), b("מהמגרש", view === "show" || view === "auto", () => { view = "auto"; }), b("מהיציע", view === "stand", () => { view = "stand"; }), b("האנשים", view === "fans", () => { view = "fans"; })] : S.over ? [b("חוזרים עם כולם", null, () => { location.href = DEMO ? location.href : "bar.html"; }, true)] : [...[["auto", "מצלמה לבד"], ["stand", "מהיציע"], ["fans", "האנשים"], ["pitch", "המגרש"]].map(([k, t]) => b(t, view === k, () => { view = k; })), gap(), b("חלון קטן", inset, () => { inset = !inset; }), b("מהיר", S.fast, () => { S.fast = !S.fast; }), b("ישר לסוף", null, () => end(true))]), b(muted ? "קול: כבוי" : "קול: פועל", null, () => { muted = !muted; setVolume(); }));
 }
 
 /* ---------- הכול יחד ---------- */

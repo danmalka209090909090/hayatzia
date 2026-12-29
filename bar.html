@@ -50,7 +50,8 @@
 <script src="people.js"></script>
 <script src="songs.js"></script>
 <script src="sing.js"></script>
-<script src="bar-room.js"></script>
+<script src="sites.js"></script>
+<script>document.write((SITE_ID === "store" ? ["tifo.js"] : []).concat(SITE_ID === "bar" ? "bar-room.js" : "places.js").map(f => `<script src="${f}"><\/script>`).join(""));   // רק המקום של הערב נטען</script>
 <script src="story.js"></script>
 <script>
 "use strict";
@@ -60,7 +61,7 @@ async function loadPeople() {
   await loadLogo(); dressRoom();
   for (const c of Object.values(CAST)) loadBase(c.base).catch(() => {});       // כולם נטענים במקביל
   const total = Object.keys(CAST).length + 1; let done = 0;
-  const tick = () => { $("enter").textContent = `נכנסים לבר… ${Math.round(++done / total * 100)}%`; };
+  const tick = () => { $("enter").textContent = `${SITE.name}… ${Math.round(++done / total * 100)}%`; };
   const mine = await makePerson(look.character, makeLayers(4096, 2048));
   outfit(mine, look); me = new Actor("me", NAME, mine, -4.3, 3.2, Math.PI); me.speed = 1.9; tick();
   for (const [id, c] of Object.entries(CAST)) {
@@ -184,6 +185,7 @@ const SCRIPTS = {
 };
 
 /* ---------- חפצים ---------- */
+function travel(url) { location.href = url; }              // מקום אחר, אותו סיפור
 function drop() { if (ITEMS.cloth.mesh.parent) { ITEMS.cloth.mesh.removeFromParent(); scene.add(ITEMS.cloth.mesh); ITEMS.cloth.mesh.position.set(-1.8, 1.2, -3.0); ITEMS.cloth.mesh.rotation.set(0, 0.08, 0); ITEMS.cloth.mesh.scale.setScalar(0.72); } carrying = null; }
 function useItem(item) {
   if (item === ITEMS.cloth && flags.met && !carrying && !flags.cloth) {
@@ -397,7 +399,7 @@ if (STORY) { Story.setup(); [$("coverTitle").textContent, $("coverText").textCon
       startSound(barSounds); THEIRS.forEach(Sing.prepare); $("cover").hidden = true; $("goal").hidden = $("meters").hidden = $("sound").hidden = false; showStats();
       mode = "walk"; camYaw = Math.PI - 0.5; goal("ניר מחכה לך ליד הכניסה. דבר איתו", people.nir); $("enter").blur();
     };
-  } catch (e) { console.error(e); $("enter").textContent = "הבר לא נטען. צריך חיבור לאינטרנט, ולפתוח דרך האפליקציה"; }
+  } catch (e) { console.error(e); $("enter").textContent = "המקום לא נטען. צריך חיבור לאינטרנט, ולפתוח דרך האפליקציה"; }
 })();
 </script>
 </body>
