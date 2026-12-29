@@ -313,7 +313,7 @@ function walk(dt) {
   else { vz = -pace_ * PACE; if (me.z < front + 1) vz *= 0.5; }                           // צועד לבד עם כולם
   if (!drag && !looked && !s && !(f < 0)) { let want = Math.PI; if (goalTarget && f) want = camYaw; let t = want - camYaw; t = Math.atan2(Math.sin(t), Math.cos(t)); camYaw += t * Math.min(1, dt * (f ? 0.5 : 1.8)); }
   if (!(f < 0)) about = null;
-  const v = Math.hypot(vx, vz); me.moving = v > 0.15; me.speed = Math.max(0.6, v); if (me.moving) me.yaw = Math.atan2(vx, vz);
+  const v = Math.hypot(vx, vz); me.moving = v > 0.15; me.speed = Math.max(0.6, v); if (me.moving) me.yaw = Math.atan2(vx, vz); else if (mode === "walk" && !looked) me.yaw = Math.PI;   // עומד עם כולם, עם הפנים לדרך
   if (Math.abs(vz) > 0.3 && blocked(me.x, me.z + vz * dt) && Math.abs(me.x) > 2) vx = -Math.sign(me.x) * 1.9;   // עוקף רכב חונה
   if (!blocked(me.x + vx * dt, me.z)) me.root.position.x += vx * dt; if (!blocked(me.x, me.z + vz * dt)) me.root.position.z += vz * dt;
   const back = me.z - front; if (!meeting_ && going) { if (back > 22) { me.root.position.z -= dt * 1.2; if (S.told <= 0) { S.told = 9; notice(people.sasson, `${NAME}, אתה נשאר מאחור! תתקרב!`); add("loyalty", -2); } } if (back < -6 && S.told <= 0) { S.told = 9; notice(people.sasson, "לא רצים קדימה. הולכים יחד."); } } S.told -= dt;
