@@ -90,21 +90,29 @@ async function loadFans(tick) {
 }
 
 /* ---------- דגלים ושלטים ביציע שלנו ---------- */
-const ART = [0, 1].map(k => drawing(1024, 700, () => {})), POLES = [], SIZES = [[2.1, 1.43, 3.2], [3.9, 2.66, 5.4]];
-const poles = SIZES.map(([, , h]) => new THREE.InstancedMesh(tube(0.016, 0.024, h, 8), std({ color: 0xa9a59b, roughness: 0.5, metalness: 0.3 }), 40)), cloths = SIZES.map(([w, h]) => ART.map(map => new THREE.InstancedMesh(new THREE.PlaneGeometry(1, h / w, 22, 10).translate(0.5, 0, 0).scale(w, w, 1), printed(waving(std({ map, roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.6 }), "2.")), 40)));
+const ART = [0, 1, 2, 3].map(k => drawing(1024, 700, () => {})), POLES = [], SIZES = [[2.1, 1.43, 3.2], [3.9, 2.66, 5.4]];
+const poles = SIZES.map(([, , h]) => new THREE.InstancedMesh(tube(0.016, 0.024, h, 8), std({ color: 0xa9a59b, roughness: 0.5, metalness: 0.3 }), 220)), cloths = SIZES.map(([w, h]) => ART.map(map => new THREE.InstancedMesh(new THREE.PlaneGeometry(1, h / w, 22, 10).translate(0.5, 0, 0).scale(w, w, 1), printed(waving(std({ map, roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.6 }), "2.")), 90)));
 for (const m of [...poles, ...cloths.flat()]) { m.frustumCulled = false; m.count = 0; m.userData.crowd = true; scene.add(m); }
 const scarves = new THREE.InstancedMesh(scarfRing, scarfMat_, NEAR_MAX * 8); scarves.frustumCulled = false; scarves.userData.crowd = true; scene.add(scarves);
 function raise() {
-  ART.forEach(paintFlag); const own = FANS.filter(p => p.side === 0), rows = Math.max(...own.map(p => p.seat.row)); const add_ = (n, big, from, to) => { for (let i = 0; i < n; i++) { const list = own.filter(p => !p.job && p.seat.row >= from * rows && p.seat.row <= to * rows && !POLES.some(q => Math.hypot(q.p.x - p.x, q.p.z - p.z) < (big ? 7 : 2.6)) && !(p.x > EYE.x - 2 && p.x < EYE.x + (big ? 14 : 8) && Math.abs(p.z - EYE.z) < (big ? 8 : 4))), p = list[Math.floor(Math.random() * list.length)]; if (!p) continue; p.job = "flag"; POLES.push({ p, big, k: i % 2 }); } };
-  const k = Math.min(1, own.length / 1200); add_(Math.round(5 * k), 1, 0.05, 0.75); add_(Math.round(26 * k), 0, 0.02, 0.95);
+  ART.slice(0, 2).forEach(paintFlag); const foe = Season.club(M.foe);
+  ART.slice(2).forEach((t, k) => { const g = t.image.getContext("2d"), a = soft(k ? foe.color2 : foe.color, 0.85), b = soft(k ? foe.color : foe.color2, 0.85); g.fillStyle = a; g.fillRect(0, 0, 1024, 700); g.fillStyle = b; if (k) for (let i = 0; i < 3; i++) g.fillRect(0, 100 + i * 200, 1024, 100); else { g.fillRect(0, 0, 512, 350); g.fillRect(512, 350, 512, 350); } dirt(g, 1024, 700, 700); t.needsUpdate = true; });
+  flags_(0, 16, 120, 1200); flags_(1, 6, 46, 700); hideAt.needsUpdate = true;
+  boards_();
+}
+function flags_(side, bigs, smalls, full) {
+  const own = FANS.filter(p => p.side === side), rows = Math.max(...own.map(p => p.seat.row)); const add_ = (n, big, from, to) => { for (let i = 0; i < n; i++) { const list = own.filter(p => !p.job && p.seat.row >= from * rows && p.seat.row <= to * rows && !POLES.some(q => Math.hypot(q.p.x - p.x, q.p.z - p.z) < (big ? 4.6 : 1.7)) && !(p.x > EYE.x - 2 && p.x < EYE.x + (big ? 14 : 8) && Math.abs(p.z - EYE.z) < (big ? 8 : 4))), p = list[Math.floor(Math.random() * list.length)]; if (!p) continue; p.job = "flag"; hideAt.setY(p.no, 2); POLES.push({ p, big, k: i % 2 + side * 2 }); } };
+  if (!own.length) return; const k = Math.min(1, own.length / full); add_(Math.round(bigs * k), 1, 0.05, 0.85); add_(Math.round(smalls * k), 0, 0.02, 0.97);
+}
+function boards_() {
   const words = [ORG, `${PLACE} לא הולכת לבד`, "קול אחד"], art = badge();
   words.forEach((text, i) => { const w = i ? 13 : 20, map = drawing(2048, Math.round(2048 * 1.12 / w), (g, W, H) => { const dark = i !== 1; g.fillStyle = dark ? "#141418" : soft(main, 0.85); g.fillRect(0, 0, W, H); g.fillStyle = dark ? soft(main, 0.85) : soft(second, 0.85); g.fillRect(0, 0, W, H * 0.09); g.fillRect(0, H * 0.91, W, H * 0.09); if (art && !i) for (const x of [H * 0.4, W - H * 1.3]) g.drawImage(art, x, H * 0.08, H * 0.84, H * 0.84); g.fillStyle = "#f1ebdf"; g.direction = "rtl"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `900 ${H * 0.66}px 'Segoe UI Black', Arial`; g.fillText(text, W / 2, H * 0.53, W * (i ? 0.94 : 0.76)); dirt(g, W, H, 700); });
     const geo = new THREE.PlaneGeometry(w, 1.12, w * 3, 5), p = geo.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j), y = p.getY(j); p.setZ(j, Math.sin(x * 2.3) * 0.03 + Math.sin(x * 5.1) * 0.015); p.setY(j, y - Math.abs(Math.sin(x * 1.5)) * 0.05 * (y + 0.56)); } geo.computeVertexNormals(); const m = put(geo, std({ map, roughness: 0.95, envMapIntensity: 0.5 }), -LX - 7.86, 0.72, [0, 18.6, -18.6][i]); m.rotation.y = Math.PI / 2; });
 }
 const fA = new THREE.Vector3(), fB = new THREE.Vector3(), fE = new THREE.Euler(), fQ = new THREE.Quaternion(), fM = new THREE.Matrix4(), fOne = new THREE.Vector3(1, 1, 1);
 function wave(dt, beat) {
-  wind.value += dt; const c = [[0, 0], [0, 0]], n = [0, 0], lively = modeOf(POLES[0]?.p || { side: 0, phase: 0 }) === SAD ? 0.15 : 1; wave.k = (wave.k ?? 1) + (lively - (wave.k ?? 1)) * Math.min(1, dt * 2);
-  POLES.forEach((f, i) => { const { p } = f; if (f.off) return; const b = f.big, [, , h] = SIZES[b]; fA.set(p.x, p.floor + 1.35, p.z).addScaledVector(fB.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)), 0.3); const swing = beat * Math.PI / (b ? 4 : 2) + i * 1.7, s = Math.sin(swing) * (b ? 0.34 : 0.3) * wave.k, f_ = Math.cos(swing) * 0.16 * wave.k + (1 - wave.k) * 0.5;
+  wind.value += dt; const c = [[0, 0, 0, 0], [0, 0, 0, 0]], n = [0, 0], ks = wave.k ||= [1, 1]; for (const i of [0, 1]) ks[i] += ((modeOf({ side: i, phase: 0 }) === SAD ? 0.15 : 1) - ks[i]) * Math.min(1, dt * 2);
+  POLES.forEach((f, i) => { const { p } = f, k_ = ks[p.side]; if (f.off) return; const b = f.big, [, , h] = SIZES[b]; fA.set(p.x, p.floor + 1.35, p.z).addScaledVector(fB.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)), 0.3); const swing = beat * Math.PI / (b ? 4 : 2) + i * 1.7, s = Math.sin(swing) * (b ? 0.34 : 0.3) * k_, f_ = Math.cos(swing) * 0.16 * k_ + (1 - k_) * 0.5;
     fE.set(0.1 + f_, p.yaw, s, "YXZ"); fQ.setFromEuler(fE); fB.set(0, h / 2 - 0.35, 0).applyQuaternion(fQ).add(fA); poles[b].setMatrixAt(n[b]++, fM.compose(fB, fQ, fOne)); fB.set(0, h - 0.35 - SIZES[b][1] / 2, 0).applyQuaternion(fQ).add(fA); fE.set(0, p.yaw + (Math.cos(swing) > 0 ? 0 : Math.PI) * 0 + 0.25 + Math.sin(wind.value * 0.6 + i) * 0.4, s, "YXZ"); fQ.setFromEuler(fE); cloths[b][f.k].setMatrixAt(c[b][f.k]++, fM.compose(fB, fQ, fOne)); });
   poles.forEach((m, b) => { m.count = n[b]; m.instanceMatrix.needsUpdate = true; cloths[b].forEach((x, k) => { x.count = c[b][k]; x.instanceMatrix.needsUpdate = true; }); });
 }
@@ -129,11 +137,21 @@ function liveStands(dt, beat, fire) {
 /* אבוקות ועשן ביציע */
 function torch(p, left, smoke, wait_ = 0, loud = false) {   // אדם אחד ביציע מדליק אבוקה, או רימון עשן בצבע
   later(wait_, () => {
-    p.job = "flare"; if (!nearNow.has(p)) { hideAt.setY(p.no, 2); hideAt.needsUpdate = true; } const s = Math.sin(p.yaw), c = Math.cos(p.yaw), f = burn(out => (nearNow.has(p) && p.seen ? handOf(p, 0, out) : out.set(p.x + s * 0.12 - c * 0.24, p.floor + 2.02, p.z + c * 0.12 + s * 0.24)), left, smoke); f.wide = 1.9; if (f.pool) f.pool.visible = false; if (loud) hiss(left);
+    p.job = "flare"; if (!nearNow.has(p)) { hideAt.setY(p.no, 2); hideAt.needsUpdate = true; } const s = Math.sin(p.yaw), c = Math.cos(p.yaw), f = burn(out => (nearNow.has(p) && p.seen ? handOf(p, 0, out) : out.set(p.x + s * 0.12 - c * 0.24, p.floor + 2.02, p.z + c * 0.12 + s * 0.24)), left, smoke); f.wide = 2.5; if (f.pool) f.pool.visible = false; if (loud) hiss(left);
     later(left, () => { p.job = null; if (!nearNow.has(p)) { hideAt.setY(p.no, 0); hideAt.needsUpdate = true; } });
   });
 }
-function blazeUp(seconds, count = 9) {
-  const own = FANS.filter(p => p.side === 0 && !p.job && p.seat.row > 1 && p.seat.row < 13 && Math.abs(p.seat.along) < 24 && Math.hypot(p.x - EYE.x, p.z - EYE.z) > 3.2), smoke = [soft(main, 0.9), soft(second === "#151515" ? main : second, 0.9)];
-  for (let i = 0; i < count && own.length; i++) torch(own.splice(Math.floor(Math.random() * own.length), 1)[0], seconds - i * 0.5, i % 3 !== 2 ? null : smoke[i % 2], i * 0.45, i % 3 === 0);
+/* גל של אבוקות ורימוני עשן על כל היציע, וענן שנשאר תלוי מעליו. side: 0 שלנו, 1 שלהם */
+const inSight = (x, z, wide) => x > EYE.x - 2.5 && Math.abs(z - EYE.z) < wide;   // לא חוסמים לשחקן את הדשא
+function blazeUp(seconds, count = 24, side = 0) {
+  const all = FANS.filter(p => p.side === side), rows = Math.max(1, ...all.map(p => p.seat.row)), own = all.filter(p => !p.job && p.seat.row > 0 && p.seat.row < rows * 0.92 && !(side === 0 && inSight(p.x, p.z, 3.4))), foe = side ? Season.club(M.foe) : null, tints = side ? [foe.color, foe.color2] : [main, second], smoke = tints.map(c => soft(new THREE.Color(c).getHSL({}).l < 0.16 ? tints.find(t => t !== c) || "#cfcfcf" : c, 0.9)).concat("#d8d8d8"), lit = []; if (!side) own.sort((a, b) => Math.abs(a.z) - Math.abs(b.z));   // רוב האש באמצע, איפה שהאולטראס
+  for (let i = 0; i < count && own.length; i++) {        // מפוזרים: לא שתי אבוקות צמודות
+    let p = null; for (let t = 0; t < 8; t++) { const q = own[Math.floor((side ? Math.random() : Math.random() ** 1.5) * own.length)]; if (!q.job && !lit.includes(q) && (t === 7 || lit.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 2.4))) { p = q; break; } } if (!p) continue;
+    lit.push(p); torch(p, seconds * (0.75 + Math.random() * 0.25), i % 7 < 4 ? null : smoke[i % 7 - 4], i * Math.min(0.28, 5 / count) + Math.random() * 0.2, i % 6 === 0);
+  }
+  const n = Math.min(170, Math.round(seconds * count / 6)); for (let i = 0; i < n; i++) later(2 + i / n * (seconds - 1), () => { const p = lit[Math.floor(Math.random() * lit.length)]; if (!p) return; const x = p.x + (Math.random() - 0.5) * 5, z = p.z + (Math.random() - 0.5) * 6; if (side === 0 && inSight(x, z, 7)) { if (i % 2) cloud(x + 2, p.floor + 5.5 + Math.random() * 2, z, i % 4 < 2 ? null : smoke[i % 3], 7, 9, 0.17); return; } cloud(x, p.floor + 2.8 + Math.random() * 2, z, i % 5 < 2 ? null : smoke[i % 5 - 2], side ? 9 : 11, 14, side ? 0.4 : 0.58); });
 }
+/* כל המשחק: מדי פעם מישהו מדליק, אצלנו או אצלם */
+const HEAT_ = TALE.caught ? 0 : TALE.how === "fire" ? 1 : M.size > 2 ? 0.85 : 0.7;
+let nextFire = 24;
+function embers(dt) { nextFire -= dt; if (nextFire > 0 || FLARES.length > 26) return; nextFire = 15 + Math.random() * 16; const ours = HEAT_ && Math.random() < 0.7; blazeUp(20 + Math.random() * 8, ours ? Math.round((6 + Math.random() * 7) * HEAT_) : 4 + Math.floor(Math.random() * 5), ours ? 0 : 1); }

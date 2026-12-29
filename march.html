@@ -205,7 +205,7 @@ function gather() {                                      // כל אחד מקבל
   const crowd = mix(CROWD.filter(p => p.fan)), spots = [];
   for (let r = 0; r < 12; r++) for (let c = 0; c < 7; c++) { const x = (c - 3) * 1.02 + (Math.random() - 0.5) * 0.42, z = 1.5 + r * 1.22 + (Math.random() - 0.5) * 0.5; if (!Object.entries(SLOTS).some(([id, [a, b]]) => people[id] && Math.hypot(a - x, b - z) < 0.75)) spots.push([x, z]); }
   holders = crowd.splice(0, 5); holders.forEach((p, i) => { p.ox = (i - 2) * 1.35; p.oz = 0.05; p.job = "hold"; });
-  const flags = crowd.slice(0, 7); flags.forEach(p => { p.job = "flag"; p.scarfed = false; }); crowd.forEach((p, i) => { [p.ox, p.oz] = spots[i] || [(Math.random() - 0.5) * 6, 16 + Math.random() * 2]; });
+  const flags = crowd.filter((p, i) => i % 3 === 0).slice(0, 26); flags.forEach(p => { p.job = "flag"; p.scarfed = false; }); crowd.forEach((p, i) => { [p.ox, p.oz] = spots[i] || [(Math.random() - 0.5) * 6, 16 + Math.random() * 2]; });
   for (const p of CROWD.filter(p => p.fan)) { p.x = p.ox; p.z = front + p.oz; p.yaw = Math.PI; }
   strangers.forEach((p, i) => { const s = i % 2 ? 1 : -1; p.x = s * (6.1 + Math.random() * 0.4); p.z = START - 16 - i * 14 - Math.random() * 6; p.y = 0.14; p.yaw = -s * Math.PI / 2 + Math.random() - 0.5; });
   FLAGS.push(...flags.map(p => ({ on: () => !p.hidden && p.seen, at: o => handOf(p, 0, o), yaw: () => p.yaw })));
@@ -213,7 +213,7 @@ function gather() {                                      // כל אחד מקבל
 
 /* ---------- דגלים, צעיפים, השלט והכלים ---------- */
 const FLAGS = [], art_ = [0, 1].map(k => drawing(1024, 700, () => {})), bannerArt = drawing(2048, 384, () => {});
-const poleMesh = new THREE.InstancedMesh(tube(0.014, 0.018, 2.5, 8), std({ color: 0xa9a59b, roughness: 0.5, metalness: 0.3 }), 10), clothMesh = art_.map(map => new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.02, 18, 8).translate(0.75, 0, 0), printed(waving(std({ map, roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.6 }), "1.")), 6));
+const poleMesh = new THREE.InstancedMesh(tube(0.014, 0.018, 2.5, 8), std({ color: 0xa9a59b, roughness: 0.5, metalness: 0.3 }), 40), clothMesh = art_.map(map => new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.02, 18, 8).translate(0.75, 0, 0), printed(waving(std({ map, roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.6 }), "1.")), 20));
 const scarfArt = drawing(64, 256, g => { for (let y = 0; y < 256; y++) { g.fillStyle = Math.floor(y / 32) % 2 ? soft(second, 0.85) : soft(main, 0.85); g.fillRect(0, y, 64, 1); if (y % 4 < 1) { g.fillStyle = "rgba(0,0,0,.2)"; g.fillRect(0, y, 64, 1); } } });
 const scarfMesh = (() => { const ring = new THREE.TorusGeometry(0.082, 0.03, 9, 24), uv = ring.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) * 2); ring.rotateX(Math.PI / 2 + 0.25); return new THREE.InstancedMesh(ring, std({ map: scarfArt, roughness: 1 }), 80); })();
 const feet = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.85, 0.85).rotateX(-Math.PI / 2), SPOT, 110); feet.renderOrder = 1;
@@ -351,16 +351,19 @@ function film(dt) {
 /* ---------- מהלך הצעדה ---------- */
 async function story() {
   const gap = (START - 6 - END - 34) / Math.max(1, PLAN.length); let list = PLAN.map((id, i) => ({ id, at: 11 + i * gap })); const k = list.find(e => e.id === "kiosk"); if (k) { const at = EVENTS.kiosk.place(); if (at === null || at < 5) list = list.filter(e => e !== k); else { k.at = at; list.sort((a, b) => a.at - b.at); } }
-  await wait(900); notice(people.sasson, past.count ? choose_([`${NAME}, שוב כאן. יפה. ${role} אצלך, וקדימה.`, "רחוב אחר, אותם אנשים. יוצאים!", `הנה ${NAME}. עכשיו אפשר לצאת.`]) : `${NAME}, ה${role} אצלך. תישאר עם כולם, ושיר חזק. יוצאים!`); await wait(1800); going = true; whistle(); free(); if (BIG) bigNight();
+  await wait(900); notice(people.sasson, past.count ? choose_([`${NAME}, שוב כאן. יפה. ${role} אצלך, וקדימה.`, "רחוב אחר, אותם אנשים. יוצאים!", `הנה ${NAME}. עכשיו אפשר לצאת.`]) : `${NAME}, ה${role} אצלך. תישאר עם כולם, ושיר חזק. יוצאים!`); await wait(1800); going = true; whistle(); free(); trail(); if (BIG) bigNight();
   for (const e of list) { await until(() => START - 6 - front > e.at); if (finished) return; const have = EVENTS[e.id].cast.every(c => people[c]); if (have) { S.done.push(e.id); await EVENTS[e.id].run(); await wait(2500); if (!goalTarget) free(); } }
   await until(() => front < END + 14); goal("השער ממש מולכם. עוד קצת!"); await until(() => front < END + 5); arrive();
 }
 /* לפני משחק גדול: אבוקות ועשן בצבעי הקבוצה, אחת אחרי השנייה */
-function storm(seconds) {
-  const list = mix(CROWD.filter(p => p.fan && !p.job && p.oz < 13)).slice(0, 10), smoke = [soft(main, 0.9), soft(second === "#151515" ? main : second, 0.9)]; roar(1.3);
+function storm(seconds, count = 18, quiet = false) {
+  const list = mix(CROWD.filter(p => p.fan && !p.job && p.oz < 14)).slice(0, count), smoke = [soft(main, 0.9), soft(second === "#151515" ? main : second, 0.9)]; if (!quiet) roar(1.3);
   list.forEach((p, i) => setTimeout(() => { if (mode === "cover") return; p.job = "flare"; p.scarfed = false; const fire = i % 10 < 6, left = seconds - i * 0.3; burn(out => handOf(p, 0, out), left, fire ? null : smoke[i % 5 === 1 ? 1 : 0]); if (i % 3 === 0) hiss(left); setTimeout(() => { p.job = null; }, left * 1000); }, i * 420 + Math.random() * 250));
-  add("mood", 25); add("heat", 9);
+  for (let i = 0; i < seconds * count / 14; i++) setTimeout(() => { if (mode !== "cover") cloud((Math.random() - 0.5) * 9, 3.4 + Math.random() * 2, front - 3 + Math.random() * 17, i % 3 ? smoke[i % 2] : null, 5.5, 10, 0.34); }, 2500 + i * 14000 / count);
+  if (!quiet) { add("mood", 25); add("heat", 9); }
 }
+/* כל הדרך: תמיד יש מישהו עם אבוקה או עשן ביד */
+async function trail() { await wait(3500); while (!finished) { if (FLARES.length < 9) storm(20 + Math.random() * 8, 4 + Math.floor(Math.random() * 3), true); await wait(9000 + Math.random() * 7000); } }
 async function bigNight() { await until(() => START - 6 - front > 34); if (finished) return; notice(people.sasson, match === "derby" ? "זה דרבי, חבר'ה. עכשיו! שיראו אותנו מהצד השני של העיר!" : "חיכינו לזה שנים. עכשיו! תדליקו את הרחוב!"); await wait(900); storm(32); await wait(4200); if (mode === "walk" && !shot && !finished) { const mine = shot = { from: [3.4, 2.5, front - 14], to: [0, 2.3, front + 3] }; await wait(6000); if (shot === mine) shot = null; } }   // רגע אחד מלפנים, כדי לראות את כל הרחוב בוער
 async function arrive() {
   going = false; finished = true; mode = "scene"; $("drum").hidden = $("song").hidden = $("goal").hidden = $("talk").hidden = $("prompt").hidden = true; me.arm = role === "דגל" ? "flag" : role === "תוף" ? "drum" : "pump"; me.moving = false; me.yaw = Math.PI; people.sasson.slot = null; people.sasson.lookAt(0, front + 5);

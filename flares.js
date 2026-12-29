@@ -1,7 +1,7 @@
 /* אבוקות ועשן צבעוני: להבה, ניצוצות, עשן סמיך שמואר מבפנים, ואור על האנשים והבניינים.
    נבנה מעל world.js, ומתאים לכל מקום במשחק. הכול בציור אחד לכרטיס המסך לכל סוג */
 "use strict";
-const FLARES = [], SMOKE_MAX = 420, SPARK_MAX = 220;
+const FLARES = [], SMOKE_MAX = 1000, SPARK_MAX = 420;
 const cloudArt = (() => {                                // ענן לא סימטרי, מרעש בכמה גדלים
   const n = 128, c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d"), d = g.createImageData(n, n), grid = Array.from({ length: 4096 }, Math.random), at = (x, y) => grid[((y & 63) << 6) + (x & 63)], s = t => t * t * (3 - 2 * t);
   const noise_ = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = s(x - i), v = s(y - j); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
@@ -36,6 +36,11 @@ function burn(at, seconds = 30, smoke = null) {
   if (f.fire) { f.flame = glowSprite(flameArt[0], 0xffffff, 1); f.flame.center.set(0.5, 0.18); f.core = glowSprite(halo, 0xffe6dc, 1); f.glow = glowSprite(halo, 0xff2a16, 0.7); f.pool = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: halo, color: 0xff2412, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); f.pool.rotation.x = -Math.PI / 2; f.pool.renderOrder = 6; scene.add(f.pool); f.parts.push(f.flame, f.core, f.glow, f.pool); }
   FLARES.push(f); return f;
 }
+/* ענן גדול ואיטי: העשן שנשאר תלוי מעל כולם אחרי שהאבוקות נדלקו */
+function cloud(x, y, z, color, big = 8, long = 13, thick = 0.5) {
+  if (puffs.length >= SMOKE_MAX - 40) return; const tint = color ? new THREE.Color(color).convertSRGBToLinear().lerp(new THREE.Color(0.5, 0.5, 0.5), 0.22) : new THREE.Color(0.55, 0.3, 0.27);
+  puffs.push({ x, y, z, vx: (Math.random() - 0.5) * 0.5, vy: 0.35 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.5, life: 0, long: long * (0.8 + Math.random() * 0.4), turn: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.12, big: big * (0.75 + Math.random() * 0.5), tint, fire: false, thick });
+}
 const gust = new THREE.Vector3(), baseFog = scene.fog.color.clone(), warm = new THREE.Color(0.32, 0.05, 0.035); let blaze = 0, windT = 0;
 function liveFlares(dt) {
   windT += dt; gust.set(Math.sin(windT * 0.21) * 0.35 + 0.18, 0, 0.35 + Math.sin(windT * 0.13) * 0.2); let total = 0;
@@ -46,12 +51,12 @@ function liveFlares(dt) {
       f.flame.position.copy(f.pos); f.flame.material.map = flameArt[Math.random() * 3 | 0]; f.flame.material.rotation = -gust.x * 0.5 + (Math.random() - 0.5) * 0.35; f.flame.scale.set(0.2 * k * shake, (0.42 + Math.random() * 0.12) * k, 1); f.core.position.copy(f.pos); f.core.scale.setScalar(0.42 * k * shake); f.glow.position.copy(f.pos); const away = f.pos.distanceTo(camera.position), far_ = 1 + Math.max(0, away - 9) / 13; f.glow.scale.setScalar(2.5 * k * shake * far_); f.core.scale.multiplyScalar(1 + (far_ - 1) * 1.4); f.flame.scale.multiplyScalar(1 + (far_ - 1) * 0.5); f.pool.position.set(f.pos.x, 0.02, f.pos.z); f.pool.material.opacity = 0.2 * k * shake;
       f.spark += dt * 34 * k; while (f.spark > 1) { f.spark--; const s = sparks[sparkNo++ % SPARK_MAX]; s.life = 0.35 + Math.random() * 0.75; s.p.copy(f.pos); const a = Math.random() * 6.283, v = 0.4 + Math.random() * 1.5; s.v.set(Math.cos(a) * v, 0.9 + Math.random() * 1.9, Math.sin(a) * v); }
     }
-    f.puff -= dt; if (f.puff <= 0 && k > 0.4) { f.puff = (f.fire ? (FLARES.length > 5 ? 0.24 : 0.13) : FLARES.length > 5 ? 0.12 : 0.1) * Math.max(1, FLARES.length / 9); if (puffs.length >= SMOKE_MAX) puffs.shift(); puffs.push({ x: f.pos.x, y: f.pos.y + (f.fire ? 0.16 : 0.03), z: f.pos.z, vx: (Math.random() - 0.5) * 0.35, vy: f.fire ? 0.95 + Math.random() * 0.5 : 0.55 + Math.random() * 0.35, vz: (Math.random() - 0.5) * 0.35, life: 0, long: (f.fire ? 5 : 7) + Math.random() * 2.5, turn: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.5, big: ((f.fire ? 1.7 : 2.4) + Math.random() * 0.9) * (f.wide || 1), tint: f.tint, fire: f.fire }); }
+    f.puff -= dt; if (f.puff <= 0 && k > 0.4) { f.puff = (f.fire ? (FLARES.length > 5 ? 0.24 : 0.13) : FLARES.length > 5 ? 0.12 : 0.1) * Math.max(1, FLARES.length / 15); if (puffs.length >= SMOKE_MAX) puffs.shift(); puffs.push({ x: f.pos.x, y: f.pos.y + (f.fire ? 0.16 : 0.03), z: f.pos.z, vx: (Math.random() - 0.5) * 0.35, vy: f.fire ? 0.95 + Math.random() * 0.5 : 0.55 + Math.random() * 0.35, vz: (Math.random() - 0.5) * 0.35, life: 0, long: (f.fire ? 5 : 7) + Math.random() * 2.5, turn: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.5, big: ((f.fire ? 1.7 : 2.4) + Math.random() * 0.9) * (f.wide || 1), tint: f.tint, fire: f.fire }); }
   }
   /* העשן: עולה, נסחף ברוח, מתרחב ומתפורר */
   for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.life += dt / p.long; if (p.life >= 1) { puffs.splice(i, 1); continue; } const slow = Math.exp(-p.life * 2.2), w = Math.min(1, p.life * 3); p.x += (p.vx * slow + gust.x * w) * dt; p.y += p.vy * (slow * 0.85 + 0.15) * dt; p.z += (p.vz * slow + gust.z * w) * dt; p.turn += p.spin * dt; const c = camera.position; p.far = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2; }
   puffs.sort((a, b) => b.far - a.far); blaze += (Math.min(1, total / 5) - blaze) * Math.min(1, dt * 5);
-  puffs.forEach((p, i) => { let lit = 0; for (const f of FLARES) if (f.power) { const d = (p.x - f.pos.x) ** 2 + (p.y - f.pos.y) ** 2 + (p.z - f.pos.z) ** 2; lit += f.power / (1 + d * 2.4); } const near = Math.min(1, Math.sqrt(p.far) / 2.2 - 0.25), k = p.fire ? 0.58 : 0.88; smokeAt.setXYZW(i, p.x, p.y, p.z, 0.16 + (1 - Math.pow(1 - p.life, 1.7)) * p.big); smokeLook.setXYZW(i, Math.max(0, near) * k * Math.min(1, p.life * 16) * Math.pow(1 - p.life, 0.8), p.life, p.turn, Math.min(1, lit)); const g = p.fire ? Math.min(0.75, p.life * 1.3) : p.life * 0.25; smokeTint.setXYZ(i, p.tint.r * (1 - g) + 0.24 * g, p.tint.g * (1 - g) + 0.2 * g, p.tint.b * (1 - g) + 0.21 * g); });
+  puffs.forEach((p, i) => { let lit = 0; for (const f of FLARES) if (f.power) { const d = (p.x - f.pos.x) ** 2 + (p.y - f.pos.y) ** 2 + (p.z - f.pos.z) ** 2; lit += f.power / (1 + d * 2.4); } const near = Math.min(1, Math.sqrt(p.far) / 2.2 - 0.25), k = p.thick || (p.fire ? 0.62 : 0.88); smokeAt.setXYZW(i, p.x, p.y, p.z, 0.16 + (1 - Math.pow(1 - p.life, 1.7)) * p.big); smokeLook.setXYZW(i, Math.max(0, near) * k * Math.min(1, p.life * (p.thick ? 5 : 16)) * Math.pow(1 - p.life, 0.8), p.life, p.turn, Math.min(1, lit + (p.thick ? 0.1 + blaze * 0.16 : 0))); const g = p.fire ? Math.min(0.75, p.life * 1.3) : p.life * 0.25; smokeTint.setXYZ(i, p.tint.r * (1 - g) + 0.24 * g, p.tint.g * (1 - g) + 0.2 * g, p.tint.b * (1 - g) + 0.21 * g); });
   smokeGeo.instanceCount = puffs.length; smokeMesh.visible = puffs.length > 0; smokeAt.needsUpdate = smokeLook.needsUpdate = smokeTint.needsUpdate = true;
   /* ניצוצות עם זנב קצר */
   const sp = sparkGeo.attributes.position.array, sc = sparkGeo.attributes.color.array; let alive = false;

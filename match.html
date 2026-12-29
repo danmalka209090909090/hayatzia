@@ -96,7 +96,7 @@ async function perform(e) {
   cut("shot", e.type === "goal" || e.type === "var" ? 3.4 : 3.2);
   const how = e.type === "goal" || e.type === "var" ? "goal" : e.type === "post" ? "post" : e.type === "penmiss" ? (e.ours && Math.random() < 0.5 ? "miss" : "save") : Math.random() < 0.45 ? "save" : "miss"; await shoot(p, how); PLAYING.force = null;
   if (how === "goal") {
-    PLAYING.live = false; celebrate(p, e.ours); joy(e.ours, S.fast ? 5 : 9); if (e.type === "goal") { score[e.side]++; board(); tell(`${e.side ? M.away : M.home}, ${score[1]}:${score[0]}. ${text}`, cry); if (e.ours && !SHOW?.goal() && M.size > 2) blazeUp(16, 6); } else tell(e.ours ? "גול!!!" : "גול שלהם…", e.ours ? "גול!!!" : "");
+    PLAYING.live = false; celebrate(p, e.ours); joy(e.ours, S.fast ? 5 : 9); if (e.type === "goal") { score[e.side]++; board(); tell(`${e.side ? M.away : M.home}, ${score[1]}:${score[0]}. ${text}`, cry); if (e.ours) SHOW?.goal(); if (e.ours ? HEAT_ : true) blazeUp(26, e.ours ? Math.round(46 * HEAT_) : 16, e.ours ? 0 : 1); } else tell(e.ours ? "גול!!!" : "גול שלהם…", e.ours ? "גול!!!" : "");
     later(1.6, () => cut(e.ours ? "fans" : "close", e.ours ? 5.2 : 3, p)); await pause_(e.ours ? 9 : 6.5);
     if (e.type === "var") { whistle(); tell("רגע. השופט בודק בווידאו.", "VAR"); mood(0, WATCH); mood(1, WATCH); mood(2, WATCH); await pause_(3.6); tell(text, cry); if (e.ours) { mood(0, BOO, 1); boo(); mood(1, GOAL, 1); } else joy(true, 5); await pause_(3); lineUp(1 - e.side, false); ball.script = true; cut("fans", 3); await pause_(2); goalKick(1 - e.side); calm(); return; }
     lineUp(1 - e.side, false); cut("stand", 6); await kickOff(1 - e.side, false); return;
@@ -105,9 +105,9 @@ async function perform(e) {
 }
 const RATE = () => (S.fast ? 1.9 : 0.48);
 async function story() {
-  let at = 0; board(); lineUp(0, true); calm(); mood(2, CLAP, 1); cut("fans", 6.5); tell(`${M.label}. ${num(M.crowd.total)} ב${M.ground}.`); if (!SHOW && (TALE.how === "fire" ? !TALE.caught : M.size > 2)) blazeUp(24, 11); await rest_(6.5); if (SHOW) await SHOW.open(); if (TALE.caught) { tell("השוטרים מצאו את האבוקות בשער. נכנסתם בלי."); await rest_(3); } mood(2, WATCH, 0.15); cut("stand", 8);
+  let at = 0; board(); lineUp(0, true); calm(); mood(2, CLAP, 1); cut("fans", 6.5); tell(`${M.label}. ${num(M.crowd.total)} ב${M.ground}.`); later(2.5, () => blazeUp(26, 12, 1)); if (!SHOW && HEAT_) blazeUp(40, Math.round(60 * HEAT_)); await rest_(SHOW ? 6.5 : 10); if (SHOW) { await SHOW.open(); if (HEAT_) blazeUp(26, Math.round(20 * HEAT_)); } if (TALE.caught) { tell("השוטרים מצאו את האבוקות בשער. נכנסתם בלי."); await rest_(3); } mood(2, WATCH, 0.15); cut("stand", 8);
   for (const half of [1, 2]) {
-    PLAYING.half = half; const base = (half - 1) * 45; if (half === 2) { cut("fans", 5); tell(`יוצאים לחצי השני. ${lead() > 0 ? "שרים בלי הפסקה." : lead() < 0 ? "עכשיו הם צריכים אותנו." : "הכול פתוח."}`); } await kickOff(half === 1 ? 0 : 1, true); S.t = base; S.run = true; S.half = half;
+    PLAYING.half = half; const base = (half - 1) * 45; if (half === 2) { if (HEAT_) blazeUp(30, Math.round(40 * HEAT_)); cut("fans", 7); tell(`יוצאים לחצי השני. ${lead() > 0 ? "שרים בלי הפסקה." : lead() < 0 ? "עכשיו הם צריכים אותנו." : "הכול פתוח."}`); } await kickOff(half === 1 ? 0 : 1, true); S.t = base; S.run = true; S.half = half;
     if (half === 1 && TALE.line) later(9, () => { tell(TALE.line); cut("fans", 6); });
     while (at < G.events.length && G.events[at].half === half) { const e = G.events[at++]; await when(() => S.t + 1 >= e.m, 1e6); if (S.over) return; S.run = false; await perform(e); if (S.over) return; S.run = true; }
     await when(() => S.t >= G.ends[half - 1], 1e6); if (S.over) return; S.run = false; stop_(); whistle(); if (half === 1) { S.clock = "מחצית"; board(); tell(`מחצית, ${score[1]}:${score[0]}.`, "מחצית"); mood(2, WATCH); mood(0, CLAP); for (const p of ALL) if (p.side !== undefined) { p.script = false; p.act = null; p.goal = { x: p.x * 0.4, z: LZ + 2 }; p.pace = 2.2; } cut("stand", 5); await pause_(6); calm(); }
@@ -116,7 +116,7 @@ async function story() {
 }
 function end(skipped) {
   if (S.over) return; S.over = true; S.run = false; stop_(); if (skipped) { score[0] = G.score[0]; score[1] = G.score[1]; whistle(); } S.clock = "סיום"; $("clock").textContent = S.clock; board(); const d = lead(); for (const p of TEAM_[OURS_AT]) if (!p.gone) Object.assign(p, { script: true, act: "clap", down: false, roll: 0, tilt: 0, y: 0, goal: { x: -LX + 1 - Math.random() * 1.5, z: (p.i - 5) * 1.5 }, pace: d > 0 ? 5 : 2.4, face: { x: -90, z: 0 } }); for (const p of TEAM_[1 - OURS_AT]) Object.assign(p, { script: true, act: null, goal: { x: 10, z: LZ + 6 }, pace: 2 }); if (skipped) for (const p of TEAM_[OURS_AT]) { p.x = -LX + 12; p.z = (p.i - 5) * 1.6; }
-  tell(d > 0 ? "השחקנים באים ליציע. שרים ביחד." : d < 0 ? "השחקנים באים להודות ליציע. ראש למעלה." : "מחיאות כפיים, והביתה עם נקודה.", d > 0 ? "ניצחנו!" : d < 0 ? "הפסדנו" : "תיקו"); if (d > 0) { joy(true, 14); if (M.size > 2) blazeUp(22, 8); } else { mood(0, d < 0 ? SAD : CLAP, 1); later(4, () => mood(0, CLAP, 1)); mood(1, d < 0 ? GOAL : CLAP, 1); } later(skipped ? 0 : 1, () => { view = "auto"; cut("fans", 5); later(5.2, () => { view = "home"; buttons(); }); });
+  tell(d > 0 ? "השחקנים באים ליציע. שרים ביחד." : d < 0 ? "השחקנים באים להודות ליציע. ראש למעלה." : "מחיאות כפיים, והביתה עם נקודה.", d > 0 ? "ניצחנו!" : d < 0 ? "הפסדנו" : "תיקו"); if (d > 0) { joy(true, 14); if (HEAT_) blazeUp(36, Math.round(54 * HEAT_)); } else { mood(0, d < 0 ? SAD : CLAP, 1); later(4, () => mood(0, CLAP, 1)); mood(1, d < 0 ? GOAL : CLAP, 1); } later(skipped ? 0 : 1, () => { view = "auto"; cut("fans", 5); later(5.2, () => { view = "home"; buttons(); }); });
   if (!DEMO) { Season.finish(M, G.score); try { localStorage.setItem(SAVE, JSON.stringify({ ...readSave(), [team]: Season.state })); } catch { tell("הדפדפן חסם שמירה, והתוצאה לא נשמרה."); } } buttons();
 }
 
@@ -170,7 +170,7 @@ function buttons() {
 const watch = new THREE.Clock(); let ready = false, paused = true;
 const HERO_AT = { x: -LX - 6.1, z: 0.6, y: 0.95 }; if (M.ours > 60) { put(box(1.7, 0.95, 2), std({ color: 0x08090b, roughness: 0.8 }), HERO_AT.x, 0.475, HERO_AT.z); }
 function frame(dt) {
-  if (!ready) return; livePitchSafe(dt); const name = film(dt), b = beatNow(), fire = Math.min(1, FLARES.filter(f => f.power > 0).length / 6); SHOW?.live(dt); liveStands(dt, b, fire * 0.8); drawPlayers(dt); liveGround(dt); liveFlares(dt);
+  if (!ready) return; livePitchSafe(dt); const name = film(dt), b = beatNow(), fire = Math.min(1, FLARES.filter(f => f.power > 0).length / 12); if (S.run) embers(dt); SHOW?.live(dt); liveStands(dt, b, fire * 0.8); drawPlayers(dt); liveGround(dt); liveFlares(dt);
   if (me) { const m = MOOD.now[0]; me.arm = m === SAD ? "head" : m === GOAL ? "up" : m === SING ? "horn" : m === CLAP ? "clap" : null; me.beat = b; me.update(dt); me.root.position.y = HERO_AT.y; hornProp.visible = me.arm === "horn"; if (hornProp.visible) { me.person.model.getObjectByName("Bip01_R_Hand").getWorldPosition(hornProp.position); hornProp.position.y -= 0.03; hornProp.rotation.set(0, me.root.rotation.y, 0); } }
   if (!paused) { music(dt); if (S.run) { S.t += dt * RATE(); const base = S.half * 45, minute = Math.floor(S.t), text = minute >= base ? `${base}+${Math.min(minute - base + 1, G.extra[S.half - 1])}'` : `${minute + 1}'`; if (text !== S.clock) { S.clock = text; $("clock").textContent = `\u2066${text}\u2069`; drawScreen(score, text); } } }
   renderer.render(scene, camera); drawInset(name);
