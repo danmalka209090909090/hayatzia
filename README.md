@@ -64,6 +64,7 @@ python -m http.server 8765 --bind 127.0.0.1
 - דמויות, שחקנים ותנועות: Microsoft Rocketbox, רישיון MIT (`assets/rocketbox/LICENSE.md`)
 - תמונות האצטדיון, הרהיטים והחומרים של הבר ושל הרחוב: Poly Haven, רישיון CC0
 - סמלים לתפאורות: game-icons.net (Lorc, Delapouite, Skoll, Faithtoken), רישיון CC BY 3.0
+- `record.html`: אולפן הקלטות לטלפון. אנשים שהסכימו מקריאים את המשפטים (`voice-lines.json`), והקול שלהם מחליף את קול המחשב של אותה דמות (`voice-real.txt`).
 - קולות הדמויות: הוקלטו מראש עם Chatterbox של Resemble AI (רישיון MIT), לפי קולות שנתרמו לשימוש חופשי (CC0) בפרויקט Unmute Voice Donation. הניקוד: Dicta.
 - כתבים לתפאורות: Secular One, Karantina, Rubik (Spray Paint, Wet Paint, Dirt), Suez One, Frank Ruhl Libre, Amatic SC, מ־Google Fonts, רישיון OFL
 - לוח המשחקים, התוצאות והאצטדיונים של 2026/27: ויקיפדיה. ממוצעי קהל וטבלת הלאומית: וואלה ספורט. חוקי הליגה: תקנון האליפות של ההתאחדות לכדורגל, אוגוסט 2026

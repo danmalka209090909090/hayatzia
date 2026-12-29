@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>היציע: אולפן הקולות</title>
+<style>
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; min-height:100dvh; background:#0b0a0e; color:#f4efe8; font-family:"Segoe UI",Arial,sans-serif; line-height:1.45; }
+main { max-width:560px; min-height:100dvh; margin:auto; padding:max(20px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:14px; }
+h1 { font-size:26px; margin:0; } p { margin:0; } small, .soft { color:#b8b0bf; font-size:15px; }
+button { font:inherit; color:inherit; background:#18151e; border:2px solid #4a4452; border-radius:12px; padding:12px 16px; cursor:pointer; touch-action:manipulation; }
+button:focus-visible { outline:3px solid #fff; outline-offset:2px; } button:disabled { opacity:.4; cursor:default; }
+#cast { display:grid; gap:10px; } #cast button { text-align:right; display:grid; grid-template-columns:1fr auto; gap:0 10px; } #cast b { font-size:19px; } #cast small { grid-column:1; } #cast span { grid-row:1/3; grid-column:2; align-self:center; color:#ffb52e; }
+label { display:flex; gap:10px; align-items:flex-start; background:#18151e; border-radius:12px; padding:12px; } input { width:22px; height:22px; flex:none; margin:2px 0 0; }
+#line { flex:1; display:flex; align-items:center; justify-content:center; text-align:center; font-size:clamp(25px,7.4vw,36px); font-weight:600; min-height:180px; overflow-wrap:anywhere; }
+#bar { height:8px; background:#2a2531; border-radius:9px; overflow:hidden; } #bar i { display:block; height:100%; width:0; background:#ffb52e; }
+#level { height:6px; border-radius:9px; background:#d3162a; width:0; margin:auto; }
+#rec { align-self:center; width:112px; height:112px; border-radius:50%; background:#d3162a; border-color:#fff; font-weight:700; } #rec.on { background:#fff; color:#d3162a; }
+.row { display:flex; gap:10px; } .row button { flex:1; padding:12px 6px; } .go { background:#f4efe8; color:#111; border-color:#f4efe8; font-weight:700; }
+#note { min-height:24px; text-align:center; color:#ffb52e; }
+</style>
+</head>
+<body>
+<main id="home">
+  <h1>אולפן הקולות</h1>
+  <p>בחר דמות אחת והקרא את המשפטים שלה בקול שלך. מתחילים מהמשפטים הכי חשובים. אפשר לעצור מתי שרוצים ולהמשיך אחר כך.</p>
+  <label><input type="checkbox" id="ok"><span>זה הקול שלי, ואני מסכים שישמעו אותו במשחק. המשחק פתוח לכולם באינטרנט. מתחת לגיל 18: רק באישור הורה.</span></label>
+  <div id="cast"></div>
+  <p class="soft">ההקלטות נשמרות רק במכשיר הזה, עד שאתה שולח אותן.</p>
+</main>
+<main id="studio" hidden>
+  <div class="row"><button id="back">לכל הדמויות</button><button id="send" class="go">שליחה</button></div>
+  <div><b id="who"></b> <small id="how"></small></div>
+  <div id="bar"><i></i></div><small id="count"></small>
+  <div id="line"></div>
+  <div id="level"></div>
+  <p id="note" role="status"></p>
+  <button id="rec">הקלטה</button>
+  <div class="row"><button id="prev">הקודם</button><button id="play">לשמוע</button><button id="next">הבא</button></div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const CAST = {
+  nir: ["ניר", "החבר הכי טוב שלך. מהיר, מצחיק, תמיד בעניינים"], sasson: ["ששון \"הדוב\"", "המנהיג. קול עמוק, רגוע, כל מילה נחשבת"], me: ["השחקן", "אתה. מדבר טבעי, כמו עם חברים"],
+  avi: ["אבי", "ותיק היציע, מבוגר. איטי וחם"], omer: ["עומר", "המתופף. שקט ובטוח בעצמו"], dudu: ["דודו", "קולני, חי בסרט, אוהב לשיר"], roi: ["רועי", "חכם ומדויק, הומור יבש"],
+  moti: ["מוטי הברמן", "עייף, ציני, לב טוב"], cop: ["שוטר", "קשוח, פוקד, בלי סבלנות"], stranger: ["הזר", "חשוד. מדבר בשקט"], g1: ["אוהד 1", "אוהד מהקהל"], g2: ["אוהד 2", "אוהד מהקהל, קול אחר"], g3: ["אוהד 3", "אוהד מהקהל, קול אחר"] };
+let lines = {}, who = null, at = 0, takes = new Map(), db = null, mic = null, rec = null, busy = false, player = new Audio(), url = null;
+const ask = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const store = m => db.transaction("takes", m).objectStore("takes");
+const put = t => new Promise((ok, no) => { const x = db.transaction("takes", "readwrite"); x.objectStore("takes").put(t); x.oncomplete = ok; x.onerror = x.onabort = () => no(x.error); });
+const done = v => lines[v].filter(l => takes.has(l[0])).length;
+function home() {
+  stopAll(); $("studio").hidden = true; $("home").hidden = false;
+  $("cast").replaceChildren(...Object.entries(CAST).map(([v, [name, how]]) => { const b = document.createElement("button"), n = document.createElement("b"), h = document.createElement("small"), c = document.createElement("span"); n.textContent = name; h.textContent = how; c.textContent = `${done(v)} / ${lines[v].length}`; b.append(n, h, c); b.disabled = !$("ok").checked; b.onclick = () => open_(v); return b; }));
+}
+function open_(v) { who = v; at = Math.max(0, lines[v].findIndex(l => !takes.has(l[0]))); $("home").hidden = true; $("studio").hidden = false; $("who").textContent = CAST[v][0]; $("how").textContent = CAST[v][1]; scrollTo(0, 0); show(); }
+function show(note = "") {
+  const all = lines[who], has = takes.has(all[at][0]), n = done(who); $("line").textContent = all[at][1]; $("note").textContent = note || (has ? "המשפט הזה מוקלט" : ""); $("count").textContent = `הוקלטו ${n} מתוך ${all.length}`; $("bar").firstElementChild.style.width = n / all.length * 100 + "%";
+  busy = false; $("back").disabled = false; $("rec").textContent = has ? "שוב" : "הקלטה"; $("rec").classList.remove("on"); $("play").disabled = !has; $("prev").disabled = !at; $("next").disabled = at === all.length - 1; $("send").disabled = !n;
+}
+function lock(on) { for (const id of ["back", "send", "prev", "play", "next"]) $(id).disabled = on; }
+async function openMic() {
+  if (mic?.stream.getAudioTracks()[0]?.readyState === "live") { await mic.ctx.resume(); return; }
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false, channelCount: 1 } }), ctx = new (window.AudioContext || window.webkitAudioContext)(), ear = ctx.createAnalyser(); ear.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(ear); mic = { stream, ctx, ear, bits: new Uint8Array(1024) }; await ctx.resume();
+}
+function loud() { mic.ear.getByteTimeDomainData(mic.bits); let m = 0; for (const b of mic.bits) m = Math.max(m, Math.abs(b - 128)); return m / 128; }
+async function record() {
+  if (busy) return; if (rec) { rec.stop(); return; } busy = true; player.pause(); lock(true); $("note").textContent = "";
+  try { await openMic(); } catch { busy = false; show("אין גישה למיקרופון. צריך לאשר אותו בהגדרות הדפדפן"); return; }
+  const [k, text] = lines[who][at], v = who, type = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg"].find(t => MediaRecorder.isTypeSupported(t)), parts = []; let top = 0; const from = performance.now();
+  const r = rec = new MediaRecorder(mic.stream, { ...(type && { mimeType: type }), audioBitsPerSecond: 128000 }); r.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+  r.onstop = async () => {
+    const sec = (performance.now() - from) / 1000; rec = null; busy = true; $("level").style.width = 0;
+    if (sec < 0.5 || top < 0.03) { show(sec < 0.5 ? "קצר מדי. לוחצים, מקריאים, ולוחצים שוב" : "כמעט לא שמעו אותך. תתקרב לטלפון"); return; }
+    const blob = new Blob(parts, { type: r.mimeType }), take = { k, v, text, type: r.mimeType, data: await blob.arrayBuffer() };
+    try { await put(take); } catch { show("אין מקום לשמור. שלח את מה שיש ופנה מקום בטלפון"); return; }
+    takes.set(k, take); show(top > 0.98 ? "נשמר, אבל חזק מדי. כדאי שוב, קצת רחוק יותר" : "נשמר");
+  };
+  r.start(); busy = false; $("rec").textContent = "סיום"; $("rec").classList.add("on"); $("note").textContent = "מקליט";
+  (function meter() { if (rec !== r) return; const l = loud(); top = Math.max(top, l); $("level").style.width = Math.min(100, l * 130) + "%"; if (performance.now() - from > 40000) r.stop(); else requestAnimationFrame(meter); })();
+}
+function stopAll() { if (rec) rec.stop(); player.pause(); if (mic) { mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close(); mic = null; } }
+function play() { const t = takes.get(lines[who][at][0]); if (!t) return; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(new Blob([t.data], { type: t.type })); player.src = url; player.play().catch(() => { $("note").textContent = "לא הצלחתי להשמיע"; }); }
+/* קובץ אחד עם כל ההקלטות: zip רגיל בלי דחיסה */
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+function zip(files) {
+  const out = [], index = []; let pos = 0, size = 0;
+  for (const [name, data] of files) {
+    const n = new TextEncoder().encode(name); let c = ~0; for (const b of data) c = CRC[(c ^ b) & 255] ^ (c >>> 8); c = ~c >>> 0;
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(12, 33, true); h.setUint32(14, c, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, n.length, true);
+    const d = new DataView(new ArrayBuffer(46)); d.setUint32(0, 0x02014b50, true); d.setUint16(4, 20, true); d.setUint16(6, 20, true); d.setUint16(14, 33, true); d.setUint32(16, c, true); d.setUint32(20, data.length, true); d.setUint32(24, data.length, true); d.setUint16(28, n.length, true); d.setUint32(42, pos, true);
+    out.push(h.buffer, n, data); index.push(d.buffer, n); pos += 30 + n.length + data.length; size += 46 + n.length;
+  }
+  const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, pos, true); return new Blob([...out, ...index, e.buffer], { type: "application/zip" });
+}
+function pack(v) { const mine = lines[v].map(l => takes.get(l[0])).filter(Boolean), ext = t => /mp4/.test(t) ? "m4a" : /ogg/.test(t) ? "ogg" : "webm"; return zip([["info.json", new TextEncoder().encode(JSON.stringify({ game: "hayatzia", v, agreed: true, lines: mine.map(t => [t.k, t.text]) }))], ...mine.map(t => [`${t.k}.${ext(t.type)}`, new Uint8Array(t.data)])]); }
+async function send() {
+  player.pause(); const file = new File([pack(who)], `hayatzia-${who}-${done(who)}.zip`, { type: "application/zip" });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  const a = document.createElement("a"), u = URL.createObjectURL(file); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); $("note").textContent = "הקובץ ירד לתיקיית ההורדות. שלח אותו בוואטסאפ בתור מסמך";
+}
+$("ok").onchange = () => { localStorage.setItem("yatzia.voice.ok", $("ok").checked ? "1" : ""); home(); };
+$("back").onclick = home; $("rec").onclick = record; $("play").onclick = play; $("send").onclick = send;
+$("prev").onclick = () => { player.pause(); at--; show(); }; $("next").onclick = () => { player.pause(); at++; show(); };
+(async () => {
+  try {
+    lines = await (await fetch("voice-lines.json")).json(); const r = indexedDB.open("yatzia.voices", 1); r.onupgradeneeded = () => r.result.createObjectStore("takes", { keyPath: "k" }); db = await ask(r);
+    for (const t of await ask(store("readonly").getAll())) takes.set(t.k, t); $("ok").checked = localStorage.getItem("yatzia.voice.ok") === "1"; navigator.storage?.persist?.(); home();
+    if (!navigator.mediaDevices || !window.MediaRecorder) $("cast").textContent = "הדפדפן הזה לא יכול להקליט. פתח את הקישור בכרום או בספארי, לא מתוך וואטסאפ";
+  } catch { $("cast").textContent = "הדף לא נטען. בדוק את האינטרנט ורענן"; }
+})();
+</script>
+</body>
+</html>

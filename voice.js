@@ -4,17 +4,19 @@
 const VOICE = (() => {
   const DIR = "assets/voice/1/", NAMES_ = { "ניר": "nir", "אבי": "avi", "עומר": "omer", "דודו": "dudu", "רועי": "roi", "מוטי הברמן": "moti", "מוטי": "moti", "הזר": "stranger" }, KNOWN = ["sasson", "nir", "avi", "omer", "moti", "dudu", "roi", "stranger", "cop", "me"];
   let list = null, run = 0, bus = null, ear = null, bits = null, now_ = [], quiet = null; const files = new Map();
-  fetch("voice-list.txt").then(r => (r.ok ? r.text() : "")).catch(() => "").then(t => { list = new Set(t.split("\n").filter(Boolean)); });
+  const real = new Set(), read_ = f => fetch(f).then(r => (r.ok ? r.text() : "")).catch(() => "").then(t => t.split("\n").filter(Boolean));   // real: הקלטות של אנשים אמיתיים, וגם "!" ושם של כל דמות שיש לה כזה
+  Promise.all([read_("voice-list.txt"), read_("voice-real.txt")]).then(([a, b]) => { b.forEach(k => real.add(k)); list = new Set([...a, ...b]); });
   const key = (v, t) => { let a = 0x811c9dc5, b = 5381; const s = v + "|" + t; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = (Math.imul(b, 33) + c) >>> 0; } return a.toString(36) + b.toString(36); };
   const sum = s => [...s].reduce((a, c) => a + c.charCodeAt(0), 0);
   function whose(who) { const n = who.name || ""; if (/שוטר|משטרה/.test(n)) return ["cop"]; if (/^ששון/.test(n)) return ["sasson"]; if (NAMES_[n]) return [NAMES_[n]]; if (KNOWN.includes(who.id)) return [who.id]; const i = sum(n) % 3; return [0, 1, 2].map(k => "g" + ((i + k) % 3 + 1)); }
+  const can = (v, t) => { const k = key(v, t); return list.has(k) && (real.has(k) || !real.has("!" + v)) && k; };   // לדמות עם קול אמיתי לא מערבבים קול של מחשב
   const plain = t => t.replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
   function find(voices, text) {                          // רשימת הקבצים של המשפט, או null
     if (!list?.size) return null; const name = typeof NAME !== "undefined" && NAME, tries = [plain(text)]; if (name && text.includes(name)) tries.unshift(plain(text.split(name).join("אחי")));
-    for (const v of voices) for (const t of tries) if (list.has(key(v, t))) return [key(v, t)];
-    for (const v of voices) for (const t of tries) { const l = (t.match(/[^.!?…]+[.!?…]*/g) || []).map(x => key(v, x.trim().replace(/^[\s,.]+/, ""))).filter(k => list.has(k)); if (l.length) return l; } return null;
+    for (const v of voices) for (const t of tries) { const k = can(v, t); if (k) return [k]; }
+    for (const v of voices) for (const t of tries) { const l = (t.match(/[^.!?…]+[.!?…]*/g) || []).map(x => can(v, x.trim().replace(/^[\s,.]+/, ""))).filter(Boolean); if (l.length) return l; } return null;
   }
-  const load = k => { if (!files.has(k)) { if (files.size > 60) files.delete(files.keys().next().value); files.set(k, fetch(`${DIR}${k}.mp3`).then(r => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => audio.decodeAudioData(b, ok, no))).catch(() => { files.delete(k); return null; })); } return files.get(k); };
+  const load = k => { if (!files.has(k)) { if (files.size > 60) files.delete(files.keys().next().value); files.set(k, fetch(`${real.has(k) ? "assets/voice/r/" : DIR}${k}.mp3`).then(r => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => audio.decodeAudioData(b, ok, no))).catch(() => { files.delete(k); return null; })); } return files.get(k); };
   function hush(on) { clearTimeout(quiet); if (on) { ducked = true; setVolume(); } else quiet = setTimeout(() => { ducked = false; setVolume(); }, 350); }
   function stop() { run++; for (const s of now_) try { s.stop(); } catch { /* נגמר */ } now_ = []; if (ducked) hush(false); }
   /* null: אין הקלטה. אחרת: length כמה שניות (0 אם לא ירד), over כשנגמר */
