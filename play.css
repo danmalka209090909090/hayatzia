@@ -72,8 +72,8 @@ button:hover, button:focus-visible { border-color:#fff; outline:none; }
 .film #answers button:hover, .film #answers button:focus-visible { background:#f4efe8; color:#111; border-color:#f4efe8; }
 .film::before, .film::after { content:""; position:fixed; left:0; right:0; height:0; background:#000; transition:height .5s; pointer-events:none; }
 .film::before, .film::after { z-index:1; } .film::before { top:0; } .film::after { bottom:0; }
-.film.talking::before, .film.talking::after { height:7.5vh; } .film.talking #talk { z-index:2; }
+.film.talking::before, .film.talking::after { height:7.5vh; } .film.talking #talk { z-index:2; bottom:calc(7.5vh + 10px); }
 .film #meters, .film #goal { opacity:0; transition:opacity .6s; pointer-events:none; }
 .film.show-meters:not(.talking) #meters, .film.show-goal:not(.talking) #goal { opacity:1; }
 .film.talking #sound, .film.talking #phoneBtn { opacity:0; pointer-events:none; }
-@media (max-aspect-ratio:1/1) { .film #answers button { flex:1 1 100%; } .film.talking::before { height:0; } .film.talking::after { height:0; } }
+@media (max-aspect-ratio:1/1) { .film.talking #talk { bottom:calc(max(3.4vh, 14px) + var(--sb)); } .film #answers button { flex:1 1 100%; } .film.talking::before { height:0; } .film.talking::after { height:0; } }

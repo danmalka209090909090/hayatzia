@@ -139,7 +139,43 @@ function air() {
   const art = drawing(256, 256, g => { g.clearRect(0, 0, 256, 256); for (let i = 0; i < 46; i++) { const x = 50 + Math.random() * 156, y = 78 + Math.random() * 100, r = 22 + Math.random() * 46, k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, "rgba(255,255,255,.075)"); k.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = k; g.fillRect(0, 0, 256, 256); } });
   for (let i = 0; i < (DEVICE.level ? 7 : 4); i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2), new THREE.MeshBasicMaterial({ map: art, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.1, color: i % 3 ? 0xffb676 : main, fog: false })); m.position.set(between(-4.5, 4.5), between(1.9, 2.5), between(-3, 3)); m.renderOrder = 6; m.userData.v = between(-0.05, 0.05); scene.add(m); haze.push(m); }
 }
-function tick(dt) { gossip(dt); for (const a of cast()) if (a.gone) { if (a.cup) a.cup.visible = false; if (a.tel) a.tel.visible = false; } for (const m of haze) { m.position.x += m.userData.v * dt; if (Math.abs(m.position.x) > 5) m.userData.v *= -1; m.quaternion.copy(camera.quaternion); m.material.opacity = 0.1 * Math.min(1, Math.max(0, (m.position.distanceTo(camera.position) - 0.9) / 1.6)); } }
+/* ---------- שאר היושבים בבר: לא מדברים איתך, אבל ממלאים את המקום. מצוירים יחד, כמו הקהל בשער ---------- */
+const guests = [], PLAN = { b_sit: ["sitA", 72], b_talk: ["sayA", 90], b_tell: ["sayB", 90], b_hear: ["hearA", 72], b_cup: ["hold", 72], b_cheer: ["cheer", 40] }, SECS = 9, TABLE = {}; let cups = null;
+const NOOKS = [[[-5.2, -2.75], [-4.5, -3.5], [-5.35, -3.6]], [[-0.3, 3.75], [0.45, 4.0], [1.0, 3.45]], [[2.2, 3.95], [2.95, 3.85]], [[-5.55, 2.75], [-5.5, 3.55]]];   // פינות שלא חוסמות את הדרך
+async function company() {
+  await Promise.all(Object.values(PLAN).map(([k]) => k !== "cheer" && !got[k] && fetchMove(k)));
+  const table = TABLE; let row = 0; for (const k in PLAN) { table[k] = { row, n: PLAN[k][1] }; row += PLAN[k][1]; } table.total = row; const acts = new WeakMap();
+  const frame_ = (name, i, n, { act, mixer, model }) => {
+    const src = PLAN[name][0]; let mine = acts.get(mixer); if (!mine) acts.set(mixer, mine = {}); const a = src === "cheer" ? act.cheer : mine[src] || (mine[src] = mixer.clipAction(new THREE.AnimationClip(src, got[src].duration, got[src].tracks.filter(t => model.getObjectByName(THREE.PropertyBinding.parseTrackName(t.name).nodeName)))));
+    if (!i) { mixer.stopAllAction(); a.reset().play(); } const d = a.getClip().duration; a.time = Math.min(d - 0.01, src === "cheer" ? i / n * d : 2 + i / (n - 1) * SECS); mixer.update(0);
+    const jaw = model.getObjectByName("Bip01_MJaw"); if (jaw) { const r = jaw.userData.rest ||= jaw.quaternion.clone(); jaw.quaternion.copy(r); if (/talk|tell|cheer/.test(name)) jaw.rotateZ(0.09 * Math.max(0, Math.sin(i * 1.9) * 0.6 + Math.sin(i * 1.1) * 0.5)); } model.updateMatrixWorld(true);
+  };
+  const looks = [["פס חזה", "#151515", "שחור"], ["הקלאסית", "#1d2a4a", "חום"], ["שרוולים", "#6b6e76", "טבעי"], ["אלכסון", "#1d2a4a", "שחור"]], idx = others.slice(-(DEVICE.light ? 3 : 4)), groups = [];
+  for (let i = 0; i < idx.length; i++) { recorded[idx[i]] ||= bakeMoves(await loadBase(idx[i]), table, frame_); groups.push(await dressFlock(idx[i], { ...plainLook, design: looks[i][0], pants: looks[i][1], hairColor: looks[i][2], ...(i === 1 && { plain: true, colors: ["#39424c"] }) }, 3, DEVICE.light ? 512 : 1024)); await breath(); }
+  const order = [0, 1, 2].flatMap(n => groups.map(g => g[n])), spots = NOOKS.flatMap(n => { const cx = n.reduce((s, p) => s + p[0], 0) / n.length, cz = n.reduce((s, p) => s + p[1], 0) / n.length; return n.map(([x, z]) => ({ x, z, yaw: Math.atan2(cx - x, cz - z), nook: n })); });
+  for (const i of [1, 4]) { const [x, z] = chair(i); spots.unshift({ x, z, yaw: Math.PI + between(-0.35, 0.35), sit: true }); }
+  spots.forEach((s, i) => { const p = order[i]; if (!p) return; Object.assign(p, s, { y: s.sit ? SEAT : 0, move: s.sit ? "b_sit" : "b_hear", last: "b_hear", at: Math.random() * 2, timer: Math.random() * 4 }); guests.push(p); if (!s.sit) { under(s.x, s.z, 0.72, 0.6); BLOCKS.push([s.x, s.z, 0.3, 0.3]); } }); order.slice(spots.length).forEach(p => { p.hidden = true; });
+  cups = GLASS.children.map(o => { const m = new THREE.InstancedMesh(o.geometry, o.material, guests.length); m.frustumCulled = false; m.renderOrder = o.renderOrder; m.userData.up = o.position.y; scene.add(m); return m; });
+  for (const g of flock) for (const m of g.meshes) m.material.envMapIntensity = 0.6;
+}
+const GM = new THREE.Matrix4(), GP = new THREE.Vector3(), GQ = new THREE.Quaternion(), GS = new THREE.Vector3(1, 1, 1), hand_ = new THREE.Vector3();
+function hosts(dt) {
+  if (!cups) return; let held = 0; const wild = me.act === "cheer", hush = mode === "scene" && speaking && speaking !== me && !speaking.gone;   // מישהו מדבר לכולם
+  for (const g of flock) { let n = 0; for (const p of g.people) {
+    if (p.hidden) continue; p.at += dt / SECS; p.timer -= dt; p.mix = Math.max(0, p.mix - dt * 2.2);
+    let want = p.move; if (wild && !p.sit) want = "b_cheer"; else if (p.sit) want = "b_sit"; else if (hush) want = "b_hear"; else if (p.timer < 0 || p.move === "b_cheer") { p.timer = between(3, 7); const busy = guests.some(q => q !== p && q.nook === p.nook && /talk|tell/.test(q.move)); want = busy ? pick(["b_hear", "b_cup", "b_cup"]) : pick(["b_talk", "b_tell"]); }
+    if (want !== p.move && !p.mix) { p.last = p.move; p.move = want; p.mix = 1; }
+    p.home ??= p.yaw; const to = hush && !p.sit ? Math.atan2(speaking.x - p.x, speaking.z - p.z) : p.home, off = to - p.yaw; p.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 3);
+    if (live && hides(p)) continue;
+    const spot = k => { const { row, n: rows } = TABLE[k], u = p.at * (k === "b_cheer" ? 3 : 1), f = k === "b_cheer" ? (u % 1) * (rows - 1) : (1 - Math.abs((u % 2) - 1)) * (rows - 1); return [row + Math.floor(f), row + Math.min(rows - 1, Math.floor(f) + 1), f % 1]; };
+    const [a, b, k] = spot(p.move); p.row = a; GM.compose(GP.set(p.x, p.y, p.z), GQ.setFromAxisAngle(UP, p.yaw), GS.set(p.wide, p.tall, p.wide)); for (const m of g.meshes) m.setMatrixAt(n, GM);
+    if (p.mix > 0) g.move.setXYZ(n, a, spot(p.last)[0], p.mix); else g.move.setXYZ(n, a, b, k); n++;
+    if (p.move === "b_cup" && p.mix < 0.5) { handOf(p, 0, hand_); hand_.x += Math.sin(p.yaw) * 0.085; hand_.z += Math.cos(p.yaw) * 0.085; hand_.y -= 0.045; for (const m of cups) m.setMatrixAt(held, GM.makeTranslation(hand_.x, hand_.y + m.userData.up, hand_.z)); held++; }
+  } g.move.needsUpdate = true; for (const m of g.meshes) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; } }
+  for (const m of cups) { m.count = held; m.instanceMatrix.needsUpdate = true; }
+}
+function hides(p) { const cx = camera.position.x, cz = camera.position.z; if (Math.hypot(p.x - cx, p.z - cz) < 0.75) return true; return [on, ...(hideOther ? [] : pair)].some(q => { const dx = q.x - cx, dz = q.z - cz, l = dx * dx + dz * dz, t = ((p.x - cx) * dx + (p.z - cz) * dz) / l; return t > 0 && t < 1 && Math.hypot(p.x - cx - dx * t, p.z - cz - dz * t) < 0.4; }); }
+function tick(dt) { gossip(dt); hosts(dt); for (const a of cast()) if (a.gone) { if (a.cup) a.cup.visible = false; if (a.tel) a.tel.visible = false; } for (const m of haze) { m.position.x += m.userData.v * dt; if (Math.abs(m.position.x) > 5) m.userData.v *= -1; m.quaternion.copy(camera.quaternion); m.material.opacity = 0.1 * Math.min(1, Math.max(0, (m.position.distanceTo(camera.position) - 0.9) / 1.6)); } }
 
 /* ---------- מדדים ומשימה: רק כשמשהו משתנה, או כשעומדים ולא יודעים לאן ---------- */
 function flash(id, cls, secs) { let t = 0; const show = () => { document.body.classList.add(cls); clearTimeout(t); t = setTimeout(() => document.body.classList.remove(cls), secs * 1000); }; new MutationObserver(show).observe($(id), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["style", "hidden"] }); return show; }
@@ -149,6 +185,8 @@ async function setup() {
   scene.traverse(o => { if (o.isLight) o.layers.enableAll(); }); air();
   for (const a of [me, ...cast()]) { a.floor = a.root.children.find(o => o.isMesh && o !== a.pick) || null; }
   const list = Object.keys(MOVES), now = ["sitA", "sitB", "hold", "restA", "phone"]; await Promise.all(now.map(k => fetchMove(k).catch(() => {}))); list.filter(k => !now.includes(k)).reduce((p, k) => p.then(() => fetchMove(k)).catch(() => {}), Promise.resolve());
+  for (const a of [me, ...cast()]) a.root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.envMapIntensity !== undefined) m.envMapIntensity *= 0.6; });   // שלא יזהרו יותר מהחדר
+  await company().catch(e => console.error(e));
   if (!STORY) for (const [id, s] of [["avi", SPOTS[4]], ["stranger", SPOTS[0]], ["dudu", SPOTS[3]]]) { const a = people[id]; a.root.position.set(s[0], 0, s[1]); a.yaw = a.root.rotation.y = s[2]; sit(a); }
 }
 return { rest, after, started, sit, SPOTS, begin, end, cut, film, blocked, render, tick, setup, get live() { return live; }, get kind() { return kind; }, get on() { return on; }, got };

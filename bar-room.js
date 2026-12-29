@@ -58,7 +58,10 @@ model("bar_chair_round_01", seats);
 /* קיר הבקבוקים */
 plank(6.0, 0.9, 0.42, DARKWOOD, 0.6, 0.45, -4.28); plank(6.1, 0.05, 0.48, WOOD, 0.6, 0.93, -4.27);
 for (const x of [-2.35, -0.38, 1.58, 3.55]) plank(0.09, 1.72, 0.3, DARKWOOD, x, 1.8, -4.34); plank(6.1, 0.14, 0.36, DARKWOOD, 0.6, 2.7, -4.32);
-const mirror = std({ color: 0x140f0c, roughness: 0.6, metalness: 0.2 }), glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.72, 0.26), toneMapped: true });
+const mirror = new THREE.MeshBasicMaterial({ map: drawing(1024, 296, g => {   // מראה ישנה וכהה: כתמי אור חמים מתחת למדפים, ובבואה מטושטשת של הבקבוקים
+  const k = g.createLinearGradient(0, 0, 0, 296); [[0, "#0c0705"], [0.3, "#3a1d0d"], [0.36, "#120a06"], [0.62, "#40200e"], [0.68, "#120a06"], [1, "#070403"]].forEach(c => k.addColorStop(...c)); g.fillStyle = k; g.fillRect(0, 0, 1024, 296); g.filter = "blur(7px)";
+  for (let i = 0; i < 90; i++) { g.fillStyle = ["rgba(150,80,30,.3)", "rgba(20,8,4,.6)", "rgba(190,120,50,.2)", "rgba(110,20,20,.3)"][i % 4]; const s = i % 3; g.fillRect(rnd() * 1024, s * 98 + 34 + rnd() * 10, 12 + rnd() * 12, 58); } g.filter = "none"; dirt(g, 1024, 296, 500);
+}) }), glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.72, 0.26), toneMapped: true });
 put(new THREE.PlaneGeometry(5.8, 1.68), mirror, 0.6, 1.8, -4.47).castShadow = false;
 const LABELS = drawing(512, 512, g => {                  // תוויות של משקאות שלא קיימים
   [["#e9dfc6", "#5a1a12", "OLD GATE"], ["#14110e", "#d3a653", "NEGEV 12"], ["#f2efe8", "#1c3a5c", "ARAK 50"], ["#7d1717", "#f0dcb0", "SHAKED"]].forEach(([bg, ink, t], i) => {
@@ -150,7 +153,7 @@ function scarf(k, x, y, z, ry, tilt, sag) {
 [[-2.6, 2.4], [3.2, 2.35], [3.25, 2.12]].forEach(([z, y], i) => scarf(i, ROOM.w / 2 - 0.02, y, z, -Math.PI / 2, 0.03 * (i % 2 ? 1 : -1), 0.06));
 /* מדבקות: על החיפוי, הבר והדלת */
 const stick = (x, y, z, ry, s) => { const m = put(new THREE.PlaneGeometry(s, s), STICK, x, y, z); m.rotation.set(0, ry, rnd() - 0.5, "YXZ"); m.castShadow = false; };
-for (let i = 0; i < 7; i++) stick(-2.95 + 0.789 * ([1, 2, 2, 4, 5, 7, 8][i] + 0.35 + rnd() * 0.3), 0.35 + (i % 3) * 0.19, -2.793, 0, 0.11 + rnd() * 0.07);
+for (let i = 0; i < 7; i += 3) stick(-2.95 + 0.789 * ([1, 2, 2, 4, 5, 7, 8][i] + 0.35 + rnd() * 0.3), 0.35 + (i % 3) * 0.19, -2.793, 0, 0.11 + rnd() * 0.07);
 for (let i = 0; i < 9; i++) stick(-3 + rnd() * 8, 0.3 + rnd() * 0.45, ROOM.d / 2 - 0.045, Math.PI, 0.09 + rnd() * 0.09); for (const [x, y, s] of [[-4.0, 0.6, 0.17], [-4.36, 0.42, 0.11], [-3.8, 1.75, 0.1]]) stick(x, y, ROOM.d / 2 - 0.085, Math.PI, s);
 /* תמונות ישנות של אצטדיונים */
 pending_.push(gltf.loadAsync(HAVEN + "hanging_picture_frame_01/hanging_picture_frame_01.gltf").then(({ scene: s }) => {
